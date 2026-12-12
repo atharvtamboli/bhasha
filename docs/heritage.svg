@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="380" viewBox="0 0 960 380" role="img" aria-labelledby="name desc">
+  <title id="name">BHASHA</title>
+  <desc id="desc">A peacock above the BHASHA wordmark, framed in a rose and gold jharokha.</desc>
+  <defs>
+    <pattern id="weave" x="0" y="0" width="34" height="34" patternUnits="userSpaceOnUse">
+      <path d="m17 2 15 15-15 15L2 17Z M17 9l8 8-8 8-8-8z" fill="none" stroke="#cfac61" opacity=".22"/>
+    </pattern>
+    <linearGradient id="rose" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#34122b"/><stop offset="1" stop-color="#801b3a"/>
+    </linearGradient>
+    <g id="feather">
+      <path d="M0 0V-49" stroke="#14614a" stroke-width="2"/>
+      <ellipse cy="-49" rx="8" ry="13" fill="#14614a"/>
+      <circle cy="-50" r="5" fill="#c99a3b"/><circle cy="-50" r="2.5" fill="#123f6d"/>
+    </g>
+    <path id="arch" d="M272 325V167q0-37 37-53 28-12 54-44 44-52 117-65 73 13 117 65 26 32 54 44 37 16 37 53v158Z"/>
+  </defs>
+  <rect width="960" height="380" rx="26" fill="url(#rose)"/>
+  <rect x="13" y="13" width="934" height="354" rx="18" fill="url(#weave)" stroke="#c99a3b"/>
+  <path d="M38 42h113m-113 0v75m884-75H809m113 0v75M38 338h113m-113 0v-75m884 75H809m113 0v-75" fill="none" stroke="#c99a3b" stroke-width="2"/>
+  <g transform="translate(0 26)">
+    <use href="#arch" fill="#fbf6ea" stroke="#c99a3b" stroke-width="4"/>
+    <use href="#arch" transform="translate(24 15) scale(.95)" fill="none" stroke="#c99a3b" opacity=".65"/>
+  </g>
+  <g transform="translate(480 147)">
+    <use href="#feather" transform="rotate(-65)"/><use href="#feather" transform="rotate(-43)"/><use href="#feather" transform="rotate(-22)"/>
+    <use href="#feather"/><use href="#feather" transform="rotate(22)"/><use href="#feather" transform="rotate(43)"/><use href="#feather" transform="rotate(65)"/>
+    <ellipse cy="13" rx="18" ry="22" fill="#123f6d"/><path d="M-9 4Q-10-24 0-27 11-23 8 4" fill="#123f6d"/>
+    <circle cy="-28" r="8" fill="#123f6d"/><path d="m7-30 10 3-10 3z" fill="#c99a3b"/><circle cx="3" cy="-29" r="1.8" fill="#fbf6ea"/>
+  </g>
+  <text x="480" y="235" text-anchor="middle" fill="#a61938" font-family="Georgia,serif" font-size="63" font-weight="bold" letter-spacing="9">BHASHA</text>
+  <path d="M390 259h67m46 0h67m-90-8 8 8-8 8-8-8z" fill="none" stroke="#966b26" stroke-width="1.5"/>
+  <text x="480" y="304" text-anchor="middle" fill="#4c392d" font-family="Georgia,serif" font-size="19">Learn India, one language at a time.</text>
+</svg>

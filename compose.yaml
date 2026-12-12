@@ -1,0 +1,49 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: bhasha
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-bhasha}
+      POSTGRES_DB: bhasha
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bhasha"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - database:/var/lib/postgresql/data
+  api:
+    build:
+      context: .
+      dockerfile: infra/api.Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://bhasha:${POSTGRES_PASSWORD:-local-bhasha}@postgres/bhasha
+      AUDIO_DIRECTORY: /audio
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
+      EDITOR_KEY: ${EDITOR_KEY:-}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-ap-south-1}
+    ports: ["127.0.0.1:8000:8000"]
+    volumes:
+      - audio:/audio
+  web:
+    build:
+      context: .
+      dockerfile: infra/web.Dockerfile
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${SUPABASE_URL:-}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
+        API_ORIGIN: http://api:8000
+    depends_on: [api]
+    ports: ["127.0.0.1:3000:3000"]
+volumes:
+  database:
+  audio:
+

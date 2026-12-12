@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.coverage
+.pytest_cache/
+node_modules/
+.next/
+.env
+*.db
+.playwright/
+playwright-report/
+test-results/
+*.tsbuildinfo
+next-env.d.ts
+audio-data/
+/web/out/
+/web/public/demo-courses.json
+

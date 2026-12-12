@@ -1,0 +1,52 @@
+[
+  {
+    "id": "ta",
+    "name": "தமிழ்",
+    "label": [
+      "Tamil",
+      "तमिल"
+    ],
+    "source": "hi",
+    "file": "survival.tsv",
+    "column": 2,
+    "locale": "ta-IN",
+    "loanwords": 1,
+    "script": [
+      "அ ஆ இ ஈ உ ஊ", "எ ஏ ஐ ஒ ஓ ஔ", "க ச ட த ப ற",
+      "ங ஞ ண ந ம ன", "ய ர ல வ ழ ள", "க கா கி கீ கு கூ",
+      "கெ கே கை கொ கோ கௌ", "க் ங் ச் ஞ் ட் ண்", "த் ந் ப் ம் ய் ர்", "ல் வ் ழ் ள் ற் ன்"
+    ]
+  },
+  {
+    "id": "te",
+    "name": "తెలుగు",
+    "label": [
+      "Telugu",
+      "तेलुगु"
+    ],
+    "source": "hi",
+    "file": "survival.tsv",
+    "column": 4,
+    "locale": "te-IN",
+    "loanwords": 2,
+    "meanings": {"8-10": ["Maternal grandmother", "नानी"]},
+    "script": [
+      "అ ఆ ఇ ఈ ఉ ఊ", "ఋ ఎ ఏ ఐ ఒ ఓ ఔ", "క ఖ గ ఘ ఙ", "చ ఛ జ ఝ ఞ",
+      "ట ఠ డ ఢ ణ", "త థ ద ధ న", "ప ఫ బ భ మ", "య ర ల వ",
+      "శ ష స హ ళ", "క కా కి కీ కు కూ కె కే కై కొ కో కౌ"
+    ]
+  },
+  {
+    "id": "kn",
+    "name": "ಕನ್ನಡ",
+    "label": [
+      "Kannada",
+      "कन्नड़"
+    ],
+    "source": "hi",
+    "file": "kannada.tsv",
+    "column": 2,
+    "locale": "kn-IN",
+    "preview": true
+  }
+]

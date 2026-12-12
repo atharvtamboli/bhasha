@@ -1,0 +1,9 @@
+**/node_modules
+**/.next
+web/out
+web/public/demo-courses.json
+**/__pycache__
+**/*.db
+.git
+.env
+
