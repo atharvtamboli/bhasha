@@ -33,7 +33,7 @@ export function JourneyPath({journey, index, busy, open}: {
         <Jharokha title={leg.place[index]}>
           <span className="leg-art"><Icon name={leg.art}/></span>
           <span>{leg.region[index]}</span>
-          <p>{leg.story[index]}</p>
+          <span className="leg-story">{leg.story[index]}</span>
           <small>{local(`Leg ${indexInRoute + 1} of ${journey.legs.length} · ${leg.done} of ${leg.nodes.length} lessons done`,
             `पड़ाव ${indexInRoute + 1}/${journey.legs.length} · ${leg.nodes.length} में से ${leg.done} पाठ पूरे`)}</small>
         </Jharokha>

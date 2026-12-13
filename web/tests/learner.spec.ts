@@ -150,3 +150,20 @@ test("bundled TTS plays from the API for both courses",async({browser})=>{
     }finally{await page.close();}
   }
 });
+
+for(const width of [320,390,430]){
+  test(`guided journey fits ${width}px`,async({page},info)=>{
+    await page.setViewportSize({width,height:844});
+    await enroll(page);
+    await expect(page.getByRole("button",{name:/^Continue.*Unit 1, Lesson 1/})).toBeInViewport();
+    await expect(page.getByRole("navigation")).toBeInViewport();
+    await page.screenshot({path:info.outputPath(`journey-${width}.png`)});
+    await greetings(page);
+    await page.getByRole("button",{name:"Cover and recall",exact:true}).click();
+    await page.getByRole("button",{name:"Reveal",exact:true}).click();
+    await expect(page.getByRole("button",{name:"I remembered",exact:true})).toBeVisible();
+    const viewport=await page.evaluate(()=>({width:innerWidth,content:document.documentElement.scrollWidth}));
+    expect(viewport.content).toBe(viewport.width);
+    await page.screenshot({path:info.outputPath(`recall-${width}.png`)});
+  });
+}

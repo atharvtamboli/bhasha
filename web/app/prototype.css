@@ -336,6 +336,7 @@ progress{accent-color:var(--rose);}
 .journey-continue button { width: 100%; }
 .guided-path, .guided-unit ol, .passport ul { list-style: none; margin: 0; padding: 0; }
 .guided-leg { margin: .75rem 0 2rem; }
+.leg-story { display: block; margin: .1rem 0 .25rem; }
 .leg-art { display: block; margin: 0 auto .35rem; }
 .guided-unit { margin: 1.25rem auto 1.65rem; text-align: center; }
 .guided-unit h2 { font-size: 1.05rem; margin: 0 0 .65rem; }

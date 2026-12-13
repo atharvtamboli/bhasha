@@ -26,6 +26,12 @@ jobs:
         working-directory: web
         env:
           BHASHA_TEST_AUDIO: "1"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bhasha-phone-screenshots
+          path: web/test-results/**/*.png
+          if-no-files-found: ignore
       - run: |
           python api/export_preview.py
           cp -R api/seed-audio web/public/
