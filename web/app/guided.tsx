@@ -2,7 +2,7 @@
 
 import {useRef, useState} from "react";
 import {Icon, Jharokha} from "./prototype-art";
-import type {Activity, Item, Mode, Node, Pair, journeyPath} from "./journey";
+import type {Activity, Item, Mode, Node, Pair, Profile, journeyPath} from "./journey";
 
 type Translate = (english: string, hindi: string) => string;
 type Stats = {xp: number; coins: number; streak: number; minutes: number; achievement: string | null};
@@ -68,12 +68,13 @@ export function Passport({stamps, index}: {stamps: Journey["stamps"]; index: 0 |
   </section>;
 }
 
-export function GuidedSession({activity, index, ui, course, streak, feedback, busy, quit, send, move, dismiss}: {
-  activity: Activity; index: 0 | 1; ui: 0 | 1; course: string; streak: number; feedback?: Feedback; busy: boolean;
+export function GuidedSession({activity, index, ui, course, gender, streak, feedback, busy, quit, send, move, dismiss}: {
+  activity: Activity; index: 0 | 1; ui: 0 | 1; course: string; gender: Profile["gender"]; streak: number; feedback?: Feedback; busy: boolean;
   quit: () => void; send: (value?: string) => void; move: () => void; dismiss: () => void;
 }) {
   const local: Translate = (e, h) => index ? h : e;
   const chrome: Translate = (e, h) => ui ? h : e;
+  const [scriptCopy, setScriptCopy] = useState("");
   const [revealed, reveal] = useState(false);
   const [selected, select] = useState<number[]>([]);
   const [audioError, setAudioError] = useState(false);
@@ -95,8 +96,10 @@ export function GuidedSession({activity, index, ui, course, streak, feedback, bu
       {item.audioKind === "tts" && <small>{chrome("TTS · unreviewed", "कृत्रिम आवाज़ · समीक्षा बाकी")}</small>}
     </div>;
   }
+  const canDoHindi = gender === "f" ? activity.goal[1].replaceAll("सकते हैं", "सकती हैं") : activity.goal[1];
+  const neutralHindi = canDoHindi.replaceAll(" सकते हैं", " सकें");
   const goal = activity.number === 4 || activity.mode === "placement" ? activity.goal[index]
-    : local(`You can ${activity.goal[0]}.`, `आप ${activity.goal[1]}।`);
+    : local(`You can ${activity.goal[0]}.`, gender === "neutral" || !gender ? `लक्ष्य है कि आप ${neutralHindi}।` : `आप ${canDoHindi}।`);
   const headings: Record<string, Pair> = {meet: ["Meet", "नए शब्द"], recall: ["Cover and recall", "ढककर याद करें"],
     warmup: ["Warm-up", "शुरुआती अभ्यास"], practice: ["Practice", "अभ्यास"], use: ["Use it", "बातचीत में बोलें"],
     assessment: activity.mode === "placement" ? ["Optional test out", "वैकल्पिक परीक्षा"] : ["Unit checkpoint", "इकाई परीक्षा"],
@@ -129,7 +132,7 @@ export function GuidedSession({activity, index, ui, course, streak, feedback, bu
       <p role="status">{summary.accuracy}% {chrome("accuracy", "सटीकता")} · +{summary.xp} XP · {chrome(`${streak} day streak`, `लगातार ${streak} दिन`)}</p>
       <p aria-label={chrome(`${summary.stars} stars`, `${summary.stars} तारे`)}>{"★".repeat(summary.stars)}{"☆".repeat(3 - summary.stars)}</p>
       {summary.items.length > 0 && <>
-        <h3>{chrome("You can now say…", "अब आप कह सकते हैं…")}</h3>
+        <h3>{chrome("You can now say…", "अब इन वाक्यों को बोलकर देखें…")}</h3>
         <ul>{summary.items.map(word => <li key={word.id}><strong>{word.roman}</strong> · {word.meaning[index]}{audioButtons(word)}</li>)}</ul>
       </>}
       <button className="primary" onClick={move} disabled={busy}>{summary.passed ? chrome("Next", "अगला") : chrome("Try again", "फिर कोशिश करें")}</button>
@@ -145,6 +148,14 @@ export function GuidedSession({activity, index, ui, course, streak, feedback, bu
           </>}
           <p>{item.meaning[index]}</p>
         </div>
+        {!recall && item.native && <details className="panel">
+          <summary>{chrome("Practise the script", "लिपि का अभ्यास करें")}</summary>
+          <p lang={course}>{Array.from(new Intl.Segmenter(course,{granularity:"grapheme"}).segment(item.native),
+            part=>part.segment).join(" · ")}</p>
+          <label>{chrome("Copy the phrase", "वाक्य लिखें")}<input lang={course} value={scriptCopy}
+            onChange={event=>setScriptCopy(event.target.value)} autoComplete="off"/></label>
+          <small role="status">{scriptCopy.normalize() === item.native.normalize() ? chrome("Matches", "सही") : ""}</small>
+        </details>}
         {!recall && <>
           {audioButtons(item, true)}
           <div className="panel"><p>{item.example[index]}</p><p><strong>{item.roman}</strong></p></div>

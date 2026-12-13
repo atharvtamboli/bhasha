@@ -377,7 +377,7 @@ export default function Home(){
       </>}
       {screen==="lesson"&&activity&&<GuidedSession
         key={activity.key||activity.node+"-"+activity.mode+"-summary"} activity={activity}
-        index={instruction} ui={lang} course={profile.course} streak={journey?.stats.streak||0} busy={busy}
+        index={instruction} ui={lang} course={profile.course} gender={profile.gender} streak={journey?.stats.streak||0} busy={busy}
         feedback={feedback} quit={goBack} send={advance} move={move} dismiss={()=>setFeedback(undefined)}/>}
       {screen==="warmup"&&<section><h1>{t("ghoomar")}</h1><p className="muted">{t("ghoomar_intro")}</p>
         <div className="app-group">{warmup.map(entry=><div className="app-row" key={entry.id}>
