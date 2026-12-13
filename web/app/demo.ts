@@ -1,8 +1,9 @@
+import {act, fresh, journeyPath, snapshot, start, type Curriculum, type Mode, type State} from "./journey.ts";
 // The Pages build stores guest progress locally. The regular web app uses the API.
 const storageKey = "bhasha.pages.progress.v1";
 const steps = ["SEE", "HEAR", "UNDERSTAND", "REPEAT", "USE", "QUIZ"] as const;
 type Pair = [string, string];
-type Profile = {source: "hi" | "en"; course: string; mode: string};
+type Profile = import("./journey.ts").Profile;
 type Item = {id: string; native?: string; speech?: string; status: string; usage: Pair};
 type Question = {kind: string; prompt: string; options?: string[]; pairs?: string[]};
 type Entry = {item: Item; questions: [[Question, string], [Question, string]]};
@@ -10,6 +11,8 @@ type Unit = {id: number; title: Pair; entries: Entry[]};
 type Catalog = {
   courses: {id: string}[];
   units: Record<string, Unit[]>;
+  journeys: Record<string, Curriculum>;
+  loanwords: Record<string, unknown[]>;
   cognates: Record<string, {roman: string; familiar: string}[]>;
 };
 type Progress = {step: number; misses: number; mastered: boolean};
@@ -23,6 +26,7 @@ type Save = {
   progress: Record<string, Progress>;
   days: Record<string, Day>;
   activeAt?: number;
+  journeys?: Record<string, State>;
 };
 type Answer = {item: string; step: string; answer: string};
 
@@ -115,6 +119,47 @@ export async function demoRequest(path: string, method: string, data?: unknown):
   }
   const course = save.profile?.course || "";
   const units = content.units[course] || [];
+  const curriculum = content.journeys[course];
+  const state = save.journeys?.[course] || fresh();
+  if (path === "/journey") {
+    const route = journeyPath(curriculum, state);
+    const active = state.attempt;
+    const resume = active && !active.summary && route.current?.id === active.node
+      ? {node: active.node, mode: active.mode} : null;
+    const overall = stats(save);
+    overall.xp += Object.values(save.journeys || {}).reduce((sum, progress) =>
+      sum + Object.values(progress.done).reduce((total, stars) => total + stars * 10, 0), 0);
+    return {...route, resume, stats: overall};
+  }
+  if (path.startsWith("/session/")) {
+    const [endpoint, query] = path.split("?");
+    const [, , node, mode] = endpoint.split("/") as [string, string, string, Mode];
+    if (!save.profile || !curriculum || !["normal", "placement"].includes(mode)) throw new Error("course_missing");
+    const profile = save.profile;
+    const now = Math.floor(Date.now() / 1000);
+    save.journeys = {...save.journeys, [course]: state};
+    if (method === "GET") {
+      const existing = state.attempt;
+      if (query === "view=1" && existing?.node === node && existing.mode === mode && existing.summary)
+        return snapshot(existing, profile);
+      const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+      const attempt = start(curriculum, state, profile, node, mode, seed, now);
+      attempt.activeAt = now;
+      persist(save);
+      return snapshot(attempt, profile);
+    }
+    const attempt = state.attempt;
+    if (!attempt || attempt.node !== node || attempt.mode !== mode) throw new Error("activity_changed");
+    const feedback = act(state, attempt, profile, data as {key: string; answer: string}, now);
+    const today = dayKey(now * 1000);
+    const day = save.days[today] || {seconds: 0, misses: 0};
+    day.seconds += Math.max(0, Math.min(90, now - attempt.activeAt));
+    save.days[today] = day;
+    attempt.activeAt = now;
+    persist(save);
+    return {next: snapshot(attempt, profile), feedback};
+  }
+  if (path.startsWith("/loanwords/")) return content.loanwords[path.split("/")[2]] || [];
   if (path === "/me") {
     return {profile: save.profile || {}, stats: stats(save), units: units.map(unit => ({
       id: unit.id, title: unit.title, total: unit.entries.length,
@@ -123,7 +168,7 @@ export async function demoRequest(path: string, method: string, data?: unknown):
   }
   if (path.startsWith("/cognates/")) return content.cognates[path.split("/")[2]] || [];
   if (path === "/game") {
-    const learned = units.flatMap(unit => unit.entries).filter(entry => read(save, entry).mastered);
+    const learned = units.flatMap(unit => unit.entries).filter(entry => read(save, entry).mastered || state.known[entry.item.id]);
     for (let index = learned.length - 1; index > 0; index--) {
       const swap = Math.floor(Math.random() * (index + 1));
       [learned[index], learned[swap]] = [learned[swap], learned[index]];

@@ -9,7 +9,7 @@ from subprocess import SubprocessError, run
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from catalog import COURSES, ROOT, UNITS, IndicBlockFallback
+from catalog import COURSES, ROOT, UNITS, familiar
 from db import dialect_insert, engine, items, progress, retired
 from fastapi import APIRouter, File, Form, HTTPException, Request, Response, UploadFile
 from pydantic import BaseModel, Field
@@ -33,7 +33,7 @@ class Edit(BaseModel):
     meaning: tuple[str, str]
     native: str = Field(min_length=1, max_length=300)
     roman: str = Field(min_length=1, max_length=300)
-    familiar: str = Field(default="", max_length=300)
+    familiar: str | None = Field(default=None, max_length=300)
     usage: tuple[str, str]
     status: Literal["draft", "ai_generated", "linguist_reviewed", "native_verified"] = "draft"
     speech_register: Literal["spoken", "formal"] = Field("spoken", alias="register")
@@ -45,7 +45,12 @@ def store(connection, value):
     prior = connection.scalar(select(items.c.entry).where(items.c.id == value.id).with_for_update()) or {}
     entry = value.model_dump(mode="json", by_alias=True)
     entry["region"] = COURSES[value.course]["locale"]
-    entry["familiar"] = value.familiar or IndicBlockFallback().render(value.native)
+    entry["familiar"] = None if value.course == "ta" else value.familiar or familiar(value.native, value.course)
+    entry["example"] = list(value.usage)
+    if list(value.meaning) == prior.get("meaning"):
+        entry["hindiVariants"] = prior.get("hindiVariants")
+    entry["reviewNotes"] = prior.get("reviewNotes")
+    entry["familiarSource"] = "editor" if value.familiar and value.course != "ta" else None
     changed = any(prior.get(key) != entry[key] for key in ("course", "native", "roman", "meaning", "familiar", "usage"))
     if prior and changed:
         connection.execute(delete(progress).where(progress.c.item == value.id))
@@ -141,7 +146,7 @@ def storage(key, value=None):
 
 
 def delete_media(url):
-    if not url:
+    if not url or url.startswith("/seed-audio/"):
         return
     key = url.removeprefix("/audio/")
     if not re.fullmatch(r"[a-f0-9]{32}\.mp3", key):
@@ -211,6 +216,18 @@ def audio(key: str):
 
 @router.get("/cognates/{course}")
 def cognates(course: str):
+    if course not in COURSES:
+        raise HTTPException(404, "course_missing")
+    column = {"ta": 2, "te": 3, "kn": 4}.get(course)
+    if column is None:
+        return []
+    words = (ROOT / "cognates.tsv").read_text(encoding="utf-8").splitlines()
+    return [{"roman": parts[0], "familiar": parts[1], "native": parts[column]}
+            for parts in (row.split("|") for row in words)]
+
+
+@router.get("/loanwords/{course}")
+def loanwords(course: str):
     config = COURSES.get(course)
     if not config:
         raise HTTPException(404, "course_missing")
@@ -218,6 +235,5 @@ def cognates(course: str):
     if not index:
         return []
     words = (ROOT / "loanwords.tsv").read_text(encoding="utf-8").splitlines()
-    return [{"roman": parts[0], "familiar": IndicBlockFallback().render(parts[index])}
+    return [{"roman": parts[0], "native": parts[index]}
             for parts in (row.split("|") for row in words)]
-

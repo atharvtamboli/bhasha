@@ -9,10 +9,22 @@ from zoneinfo import ZoneInfo
 
 import httpx
 from catalog import COURSES, UNITS
-from db import dialect_insert, engine, items, learners, migrate, progress
+from db import (
+    dialect_insert,
+    engine,
+    items,
+    journey_progress,
+    learners,
+    migrate,
+    progress,
+)
 from editor import router
 from engine import Progress, Step, score, teach
 from fastapi import Cookie, FastAPI, HTTPException, Request, Response
+from phase15 import merge_course
+from phase15 import router as phase_router
+from phase15 import save as save_journey
+from phase15 import states as journey_states
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select, update
 
@@ -27,6 +39,7 @@ async def lifespan(_app):
 
 app = FastAPI(lifespan=lifespan)
 app.include_router(router)
+app.include_router(phase_router)
 
 
 def fail(status, detail):
@@ -160,6 +173,10 @@ def merge(request: Request, response: Response):
                 prior = owned.get(item_id, Progress())
                 save_state(connection, owner, item_id, Progress(max(prior.next_step, state.next_step),
                            max(prior.misses, state.misses), prior.mastered or state.mastered))
+            existing = journey_states(connection, owner)
+            for course, state in journey_states(connection, source).items():
+                save_journey(connection, owner, course, merge_course(existing.get(course), state))
+            connection.execute(delete(journey_progress).where(journey_progress.c.learner == source))
             days = dict(target["days"])
             for day, values in guest["days"].items():
                 prior = days.get(day, {})
@@ -178,6 +195,7 @@ class Profile(BaseModel):
     reason: Literal["work", "college", "travel", "family", "other"]
     mode: Literal["speak", "read", "complete"]
     goal: Literal[5, 10, 15, 20]
+    gender: Literal["f", "m", "neutral"] = "neutral"
 
 
 @app.put("/profile")
@@ -214,6 +232,7 @@ def erase(request: Request, response: Response):
     with engine.begin() as connection:
         lock_learner(connection, learner_id)
         connection.execute(delete(progress).where(progress.c.learner == learner_id))
+        connection.execute(delete(journey_progress).where(journey_progress.c.learner == learner_id))
         connection.execute(delete(learners).where(learners.c.id == learner_id))
     response.delete_cookie(COOKIE)
     return {"ok": True}
@@ -345,8 +364,10 @@ def game(request: Request):
         states = state_rows(connection, learner_id)
         catalog = contents(connection)
     course = learner["profile"].get("course")
-    entries = [catalog[key] for key, state in states.items() if state.mastered and key in catalog
-               and catalog[key]["course"] == course]
+    with engine.connect() as connection:
+        known = journey_states(connection, learner_id).get(course, {}).get("known", {})
+    learned = set(known) | {key for key, state in states.items() if state.mastered}
+    entries = [catalog[key] for key in learned if key in catalog and catalog[key]["course"] == course]
     return secrets.SystemRandom().sample(entries, min(6, len(entries)))
 
 
@@ -357,4 +378,3 @@ def game_intro(request: Request):
         learner = lock_learner(connection, learner_id)
         course = learner["profile"].get("course")
         return course_items(contents(connection), course, 1)[:6]
-

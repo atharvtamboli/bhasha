@@ -325,3 +325,57 @@ progress{accent-color:var(--rose);}
 @media (prefers-reduced-motion:reduce){
   .bhasha-app *,.bhasha-app *::before,.bhasha-app *::after{animation-duration:.01ms!important;transition-duration:.01ms!important;}
 }
+
+.journey-continue {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  padding: .55rem 0;
+  background: var(--bg);
+}
+.journey-continue button { width: 100%; }
+.guided-path, .guided-unit ol, .passport ul { list-style: none; margin: 0; padding: 0; }
+.guided-leg { margin: .75rem 0 2rem; }
+.leg-art { display: block; margin: 0 auto .35rem; }
+.guided-unit { margin: 1.25rem auto 1.65rem; text-align: center; }
+.guided-unit h2 { font-size: 1.05rem; margin: 0 0 .65rem; }
+.guided-unit ol { position: relative; display: grid; gap: .5rem; }
+.guided-unit ol::before {
+  content: "";
+  position: absolute;
+  inset: 3% calc(50% - 1px);
+  width: 2px;
+  background: currentColor;
+  opacity: .18;
+}
+.guided-node { position: relative; display: flex; justify-content: center; }
+.guided-node:nth-child(odd) { transform: translateX(-1.6rem); }
+.guided-node:nth-child(even) { transform: translateX(1.6rem); }
+.guided-node button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: .15rem .45rem;
+  min-width: 9rem;
+  min-height: 3.5rem;
+  text-align: left;
+}
+.guided-node button svg { grid-row: span 2; }
+.guided-node small { font-weight: 600; }
+.guided-node.current button { border: 2px solid currentColor; }
+.guided-node.current small { width: max-content; border: 1px solid currentColor; border-radius: 1rem; padding: .02rem .4rem; }
+.guided-node.checkpoint button { min-width: 10rem; min-height: 4.25rem; }
+.guided-node.locked button:disabled, .guided-node.completed button:disabled { opacity: 1; cursor: default; }
+.guided-unit .test-out { margin-block: .8rem 0; }
+.passport { padding: .75rem; }
+.passport ul { display: flex; gap: .5rem; flex-wrap: wrap; }
+.passport li { display: grid; justify-items: center; gap: .25rem; padding: .45rem; border: 1px dashed currentColor; border-radius: .5rem; }
+.guided-progress { display: flex; align-items: center; gap: .55rem; margin-bottom: .6rem; }
+.guided-progress progress { flex: 1; min-width: 0; }
+.guided-progress small { display: block; }
+.guided-session .quiz-answers { display: grid; gap: .55rem; margin: .65rem 0; }
+.guided-session .quiz-answers button[aria-pressed="true"] { outline: 2px solid currentColor; }
+.guided-session blockquote { margin: .5rem 0; border-inline-start: 3px solid currentColor; padding-inline-start: .7rem; }
+.guided-session .built-phrase { display: block; min-height: 1.5rem; }
+.guided-session .unit-done ul { display: grid; gap: .75rem; padding: 0; list-style: none; }
+.guided-session .unit-done .controls { justify-content: center; }

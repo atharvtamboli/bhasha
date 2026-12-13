@@ -3,7 +3,8 @@ import json
 from pathlib import Path
 
 from catalog import CATALOG, COURSES, UNITS
-from editor import cognates
+from editor import cognates, loanwords
+from journey import curriculum
 from main import course_items, quiz_for
 
 OUTPUT = Path(__file__).resolve().parents[1] / "web" / "public" / "demo-courses.json"
@@ -28,6 +29,8 @@ def export():
     payload = {
         "courses": list(COURSES.values()),
         "units": units,
+        "journeys": {course: curriculum(CATALOG, course) for course in COURSES},
+        "loanwords": {course: loanwords(course) for course in COURSES},
         "cognates": {course: cognates(course) for course in COURSES},
     }
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)

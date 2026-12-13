@@ -33,6 +33,8 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: pip install -r api/requirements.txt
+      - run: sudo apt-get update && sudo apt-get install -y espeak-ng ffmpeg
+      - run: python api/bundle_audio.py web/public/seed-audio
       - run: python api/export_preview.py
       - run: npm ci
         working-directory: web

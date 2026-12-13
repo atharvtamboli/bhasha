@@ -12,6 +12,8 @@ jobs:
         with:
           node-version: "24"
       - run: pip install -r api/requirements.txt pytest pytest-cov ruff
+      - run: sudo apt-get update && sudo apt-get install -y espeak-ng ffmpeg
+      - run: python api/bundle_audio.py api/seed-audio
       - run: ruff check api
       - run: PYTHONPATH=api pytest api --cov=engine --cov=main --cov=catalog --cov-report=term-missing --cov-fail-under=80
       - run: npm ci
@@ -22,4 +24,16 @@ jobs:
         working-directory: web
       - run: npm test
         working-directory: web
-
+        env:
+          BHASHA_TEST_AUDIO: "1"
+      - run: |
+          python api/export_preview.py
+          cp -R api/seed-audio web/public/
+      - run: npm run build
+        working-directory: web
+        env:
+          NEXT_PUBLIC_PAGES_PREVIEW: "1"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bhasha-pages-preview
+          path: web/out

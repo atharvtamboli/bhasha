@@ -10,12 +10,11 @@ async function enroll(page:Page, course="ta"){
   await guest(page);
   await page.locator(`label.course-card:has(input[value="${course}"])`).click();
   await page.getByRole("button",{name:"Start learning", exact:true}).click();
-  if(course!=="kn")await page.getByRole("button",{name:"Bharat Yatra",exact:true}).click();
+  await page.getByRole("button",{name:"Bharat Yatra",exact:true}).click();
 }
 
 async function greetings(page:Page){
-  await page.getByRole("button",{name:/^Madurai/}).click();
-  await page.getByRole("dialog").getByRole("button",{name:/Greetings/}).click();
+  await page.getByRole("button",{name:/^Continue.*Unit 1, Lesson 1/}).click();
 }
 
 async function playGhoomar(page:Page){
@@ -26,29 +25,39 @@ async function playGhoomar(page:Page){
 test("guest onboarding",async({page})=>{await guest(page);await expect(page.getByLabel("Daily minutes")).toHaveValue("10");});
 test("Tamil journey",async({page})=>{
   await enroll(page);
-  await expect(page.locator(".journey-path li")).toHaveCount(5);
-  await page.getByRole("button",{name:/^Jaipur/}).click();
-  await expect(page.getByRole("dialog").getByRole("button",{name:/Kinship and respect/})).toBeVisible();
+  await expect(page.locator(".guided-leg")).toHaveCount(5);
+  await expect(page.getByRole("heading",{name:"Chennai Central"})).toBeVisible();
+  await expect(page.locator(".guided-node.current").getByRole("button")).toHaveText(/Lesson 1.*Start/);
+  await expect(page.locator(".guided-node.locked").first().getByRole("button")).toBeDisabled();
 });
-test("Telugu journey",async({page})=>{await enroll(page,"te");await expect(page.getByText("Telugu · Tamil Nadu")).toBeVisible();});
-test("Kannada data-only preview",async({page})=>{await enroll(page,"kn");await expect(page.locator(".journey-path li")).toHaveCount(1);});
+test("Telugu journey",async({page})=>{
+  await enroll(page,"te");
+  await expect(page.getByRole("heading",{name:"Secunderabad Station"})).toBeVisible();
+  await expect(page.getByText("Tamil Nadu",{exact:true})).toHaveCount(0);
+});
+test("Kannada data-only preview",async({page})=>{
+  await enroll(page,"kn");await expect(page.locator(".guided-leg")).toHaveCount(1);
+  await expect(page.getByRole("heading",{name:"Bengaluru"})).toBeVisible();
+});
 test("cognate instant feedback",async({page})=>{
   await guest(page);await page.getByRole("button",{name:"Start learning",exact:true}).click();
-  await page.getByRole("button",{name:"Bus",exact:true}).click();await expect(page.getByRole("status")).toHaveText("Correct");
+  await page.getByRole("button",{name:"धर्म",exact:true}).click();await expect(page.getByRole("status")).toHaveText("Correct");
 });
 test("teaching gates and script-free initial lesson",async({page})=>{
   await enroll(page);await greetings(page);
-  await expect(page.getByRole("heading",{name:"See the phrase"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Meet",exact:true})).toBeVisible();
   await expect(page.getByText("வணக்கம்",{exact:true})).toHaveCount(0);
-  await expect(page.getByRole("progressbar",{name:"Unit progress"})).toHaveAttribute("value","0");
-  await page.getByRole("button",{name:"Continue",exact:true}).click();
-  await expect(page.getByRole("heading",{name:"Hear it"})).toBeVisible();
-  await expect(page.getByRole("progressbar",{name:"Unit progress"})).toHaveAttribute("value","1");
+  await expect(page.getByRole("progressbar",{name:"Lesson progress"})).toHaveAttribute("value","0");
+  await page.getByRole("button",{name:"Cover and recall",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Cover and recall"})).toBeVisible();
+  await expect(page.getByRole("progressbar",{name:"Lesson progress"})).toHaveAttribute("value","1");
 });
 test("reopen a guest lesson after reload",async({page})=>{
-  await enroll(page);await greetings(page);await page.getByRole("button",{name:"Continue",exact:true}).click();
-  await expect(page.getByRole("heading",{name:"Hear it"})).toBeVisible();await page.reload({waitUntil:"domcontentloaded"});
-  await greetings(page);await expect(page.getByRole("heading",{name:"Hear it"})).toBeVisible();
+  await enroll(page);await greetings(page);await page.getByRole("button",{name:"Cover and recall",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Cover and recall"})).toBeVisible();
+  await page.reload({waitUntil:"domcontentloaded"});
+  await expect(page.getByRole("heading",{name:"Cover and recall"})).toBeVisible();
+  await expect(page.getByRole("progressbar",{name:"Lesson progress"})).toHaveAttribute("value","1");
 });
 test("a new learner can study six Ghoomar pairs and open the twelve-card board",async({page})=>{
   await enroll(page);await playGhoomar(page);
@@ -59,10 +68,10 @@ test("a new learner can study six Ghoomar pairs and open the twelve-card board",
 });
 test("network failure preserves current teaching screen",async({page})=>{
   await enroll(page);await greetings(page);
-  await page.route("**/service/lesson/1",route=>route.abort());
-  await page.getByRole("button",{name:"Continue",exact:true}).click();
+  await page.route("**/service/session/1-1/normal",route=>route.abort());
+  await page.getByRole("button",{name:"Cover and recall",exact:true}).click();
   await expect(page.locator("main").getByRole("alert")).toContainText("Check your connection");
-  await expect(page.getByRole("heading",{name:"See the phrase"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Meet"})).toBeVisible();
 });
 test("Hindi, font sizing and theme",async({page})=>{
   await enroll(page);
@@ -79,21 +88,20 @@ test("onboarding has no critical axe violations",async({page})=>{
   expect(result.violations.filter(issue=>issue.impact==="critical")).toEqual([]);
 });
 
-test("real quiz and Ghoomar after teaching a unit",async({page})=>{
-  test.setTimeout(120_000);
-  await enroll(page);
-  await greetings(page);
-  const next=page.getByRole("button",{name:"Continue",exact:true});
-  for(let step=0;step<50;step++)await next.click();
-  await expect(page.getByRole("heading",{name:"Check your recall"})).toBeVisible();
-  await page.getByRole("button",{name:"नमस्ते",exact:true}).click();
-  await page.getByRole("button",{name:"Check answer",exact:true}).click();
-  await expect(page.getByRole("status")).toContainText("Correct");
-  await page.getByRole("button",{name:"Back to the journey"}).click();
+test("real quiz and Ghoomar after teaching a lesson",async({page})=>{
+  await enroll(page);await greetings(page);
+  for(let step=0;step<4;step++){
+    await page.getByRole("button",{name:"Cover and recall",exact:true}).click();
+    await page.getByRole("button",{name:"Reveal",exact:true}).click();
+    await page.getByRole("button",{name:"I remembered",exact:true}).click();
+  }
+  await expect(page.getByRole("heading",{name:"Warm-up"})).toBeVisible();
+  await page.locator(".quiz-answers button").first().click();
+  await page.getByRole("button",{name:"Check",exact:true}).click();
+  await expect(page.getByRole("status")).toContainText(/Correct/);
+  await page.getByRole("button",{name:"Quit lesson"}).click();
   await playGhoomar(page);
-  await page.getByRole("button",{name:"Card 1",exact:true}).click();
-  await page.getByRole("button",{name:"Card 2",exact:true}).click();
-  await expect(page.getByRole("status")).toHaveText("All pairs found!");
+  await expect(page.getByRole("button",{name:/^Card \d+$/})).toHaveCount(8);
 });
 
 test("phone shell, bottom tabs and course sheet",async({page})=>{
@@ -118,3 +126,27 @@ test("phone shell, bottom tabs and course sheet",async({page})=>{
   await expect(nav.getByRole("button",{name:"Main",exact:true})).toBeInViewport();
 });
 
+test("bundled TTS plays from the API for both courses",async({browser})=>{
+  test.skip(!process.env.BHASHA_TEST_AUDIO,"Build the seed audio pack first");
+  for(const course of ["ta","te"]){
+    const page=await browser.newPage();
+    try{
+      await enroll(page,course);
+      await greetings(page);
+      await page.evaluate(()=>{
+        window.Audio=new Proxy(window.Audio,{
+          construct(target,args){
+            const audio=Reflect.construct(target,args) as HTMLAudioElement;
+            audio.addEventListener("playing",()=>document.documentElement.setAttribute("data-test-audio-playing","yes"));
+            return audio;
+          },
+        });
+      });
+      const response=page.waitForResponse(res=>res.url().includes(`/seed-audio/${course}-1-1.mp3`));
+      await page.getByRole("button",{name:"Play audio",exact:true}).click();
+      expect((await response).ok()).toBeTruthy();
+      await expect(page.locator("html")).toHaveAttribute("data-test-audio-playing","yes");
+      await expect(page.getByText("TTS · unreviewed",{exact:true})).toBeVisible();
+    }finally{await page.close();}
+  }
+});

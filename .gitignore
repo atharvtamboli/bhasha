@@ -14,4 +14,5 @@ next-env.d.ts
 audio-data/
 /web/out/
 /web/public/demo-courses.json
-
+/api/seed-audio/
+/web/public/seed-audio/
