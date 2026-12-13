@@ -1,0 +1,29 @@
+name: Tag Phase 1 rollback
+on:
+  push:
+    branches: [phase-1-rollback-tag]
+permissions:
+  contents: write
+jobs:
+  rollback-tag:
+    runs-on: ubuntu-latest
+    env:
+      LIVE_SHA: 8ecabf59ffa7326be8fbc6f2b4deca1654f38949
+      TAG: phase-1-preview
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.LIVE_SHA }}
+      - name: Create or verify the rollback tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$LIVE_SHA"
+          existing="$(git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}")"
+          if [[ -n "$existing" ]]; then
+            test "$(printf '%s\n' "$existing" | tail -1 | cut -f1)" = "$LIVE_SHA"
+          else
+            git tag "$TAG" "$LIVE_SHA"
+            git push origin "refs/tags/$TAG"
+          fi
+          git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}"
