@@ -159,7 +159,7 @@ export function GuidedSession({activity, index, ui, course, gender, streak, feed
         {!recall && <>
           {audioButtons(item, true)}
           <div className="panel"><p>{item.example[index]}</p><p><strong>{item.roman}</strong></p></div>
-          <small>{item.status === "native_verified" ? chrome("Native verified", "स्थानीय वक्ता से सत्यापित") : chrome("Review pending", "समीक्षा बाकी")}</small>
+          <small>{item.status === "native_verified" ? chrome("Native verified", "स्थानीय वक्ता से सत्यापित") : chrome("AI-generated, pending native review", "AI से बना · मातृभाषी समीक्षा बाकी")}</small>
         </>}
         <div className="lesson-actions">
           {!recall ? <button className="primary" disabled={busy} onClick={() => send()}>{chrome("Cover and recall", "ढककर याद करें")}</button>

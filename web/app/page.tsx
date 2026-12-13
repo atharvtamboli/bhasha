@@ -240,7 +240,7 @@ export default function Home(){
     </aside>}
     <div className="phone-frame"><div className="bhasha-app">
     <main className={`app-view screen-${screen}`} ref={view} aria-busy={busy}>
-      {ready&&pagesPreview&&screen!=="lesson"&&<p className="preview-notice"><strong>{t("browser_preview")}</strong> · {t("local_progress")}</p>}
+      {ready&&pagesPreview&&<p className="preview-notice"><strong>{t("browser_preview")}</strong> · {t("local_progress")} · {lang?"AI से बना · मातृभाषी समीक्षा बाकी":"AI-generated, pending native review"}</p>}
       {error&&<p role="alert">{t(error as Key)}</p>}
       {!ready&&<section className="launch-splash">
         <SplashMark/><span className="brand">BHASHA</span><p>{t("splash_tagline")}</p>
