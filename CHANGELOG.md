@@ -1,5 +1,12 @@
 # Changelog
 
+## Phase 1.5
+
+- Added fixed lesson attempts with Meet, Recall, Warm-up, Practice and Use it, plus checkpoint and optional placement assessments.
+- Moved Bharat Yatra to course data with per-language places, progress and passport stamps.
+- Removed block-shift familiar script and browser TTS. The builds include unreviewed seed audio.
+- Added API and Pages replay tests and updated learner browser tests.
+
 ## GitHub Pages preview
 
 - Published a browser edition with the public curriculum and local progress.
@@ -17,4 +24,3 @@
 - Added two 100-item Survival courses, a 10-item Kannada preview and two 30-word shared loanword activities.
 - Added Bharat Yatra, lesson steps, deterministic quiz retries, Ghoomar and a content review dashboard.
 - Added Docker development files, API tests, browser tests and CI configuration.
-

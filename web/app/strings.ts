@@ -1,4 +1,5 @@
 export const copy = {
+  lesson_locked:["Finish the current lesson or checkpoint first.","पहले मौजूदा पाठ या इकाई परीक्षा पूरी करें।"],
   browser_preview:["Browser preview","ब्राउज़र पूर्वावलोकन"],
   splash_tagline:["22 bhashayein, ek parivar","22 भाषाएँ, एक परिवार"],
   ghoomar_intro:["Study these pairs before playing.","खेलने से पहले इन जोड़ियों को देखें।"],
@@ -59,4 +60,3 @@ export const copy = {
   confirmErase:["Permanently delete your learning progress?","क्या आपकी सीखने की प्रगति हमेशा के लिए हटाएँ?"],
 } as const;
 export type Key = keyof typeof copy;
-

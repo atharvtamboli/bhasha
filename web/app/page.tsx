@@ -1,28 +1,19 @@
 "use client";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import {GuidedSession, JourneyPath, Passport, type Feedback, type Journey} from "./guided";
+import {hindi, type Activity, type Mode} from "./journey";
 import { copy, Key } from "./strings";
 import { Icon, Jharokha, Peacock, Sheet, SplashMark } from "./prototype-art";
 
 type Pair = [string, string];
 type Course = {id:string; label:Pair; name:string; locale:string; preview?:boolean; script?:string[]};
-type Profile = {source:"hi"|"en"; course:string; reason:string; mode:string; goal:number};
-type Entry = {id:string; native?:string; speech?:string; roman:string; familiar:string; meaning:Pair; status:Key; usage:Pair; audio?:string; audioKind?:string};
-type Quiz = {kind:Key; prompt:string; options:string[]; audio?:string; pairs?:string[]};
-type Activity = {step?:Key; id?:string; item?:Entry; quiz?:Quiz; status?:Key; complete?:boolean; progress?:number; totalSteps?:number};
-type Feedback = {correct:boolean; answer:string; usage:Pair};
-type Unit = {id:number; title:Pair; total:number; done:number};
-type Learner = {profile:Partial<Profile>; units:Unit[]; stats:{xp:number; hearts:number; streak:number; coins:number; minutes:number; achievement:Key|null}};
+type Profile = {source:"hi"|"en"; course:string; reason:string; mode:string; goal:number; gender:"f"|"m"|"neutral"};
+type Entry = {id:string; native?:string; speech?:string; roman:string; familiar:string; meaning:Pair; hindiVariants?:string; status:Key; usage:Pair; audio?:string; audioKind?:string};
+type Learner = {profile:Partial<Profile>; stats:{xp:number; streak:number; coins:number; minutes:number; achievement:Key|null}};
 type Word = {native:string; familiar:string; roman:string};
-const defaultProfile:Profile = {source:"hi", course:"ta", reason:"work", mode:"speak", goal:10};
+const defaultProfile:Profile = {source:"hi", course:"ta", reason:"work", mode:"speak", goal:10, gender:"neutral"};
 const pagesPreview = process.env.NEXT_PUBLIC_PAGES_PREVIEW === "1";
-const stops = [
-  {city:["Madurai","मदुरै"], region:["Tamil Nadu","तमिलनाडु"], x:180, icon:"kolam"},
-  {city:["Kochi","कोच्चि"], region:["Kerala","केरल"], x:266, icon:"lamp"},
-  {city:["Hampi","हम्पी"], region:["Karnataka","कर्नाटक"], x:130, icon:"star8"},
-  {city:["Jaipur","जयपुर"], region:["Rajasthan","राजस्थान"], x:223, icon:"arch"},
-  {city:["Srinagar","श्रीनगर"], region:["Kashmir","कश्मीर"], x:180, icon:"chest"},
-] as const;
 const tabs = [
   {screen:"map", label:"bhasha_tab", icon:"book"},
   {screen:"play", label:"khel", icon:"game"},
@@ -80,12 +71,11 @@ export default function Home(){
   const [client,setClient] = useState<SupabaseClient>();
   const [ready,setReady] = useState(false);
   const [screen,setScreen] = useState("start");
-  const [unit,setUnit] = useState<Unit>();
+  const [journey,setJourney] = useState<Journey>();
+  const [session,setSession] = useState<{node:string; mode:Mode}>();
+  const [loanwords,setLoanwords] = useState<Word[]>([]);
   const [activity,setActivity] = useState<Activity>();
   const [feedback,setFeedback] = useState<Feedback>();
-  const [answer,setAnswer] = useState("");
-  const [wordOrder,setWordOrder] = useState<number[]>([]);
-  const [matches,setMatches] = useState<string[]>([]);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
   const [phone,setPhone] = useState("");
@@ -100,24 +90,14 @@ export default function Home(){
   const [found,setFound] = useState<string[]>([]);
   const [moves,setMoves] = useState(0);
   const [warmup,setWarmup] = useState<Entry[]>([]);
-  const [sheet,setSheet] = useState<number|"course"|null>(null);
+  const [sheet,setSheet] = useState<"course"|null>(null);
   const [cultureSection,setCultureSection] = useState(0);
   const view = useRef<HTMLElement>(null);
   const t=(key:Key)=>copy[key][lang];
   const instruction=profile.source==="hi"?1:0;
+  const meaning=(entry:Entry)=>instruction&&entry.hindiVariants ? hindi(entry.hindiVariants,profile.gender) : entry.meaning[instruction];
   const currentCourse=courses.find(course=>course.id===profile.course);
   const matchOptions=cards.length;
-  const unitsPerStop=Math.max(1,Math.ceil((learner?.units.length||0)/stops.length));
-  const route=stops.map((stop,index)=>({...stop,units:learner?.units.slice(index*unitsPerStop,(index+1)*unitsPerStop)||[]}))
-    .filter(stop=>stop.units.length>0);
-  const currentIndex=route.findIndex(stop=>stop.units.some(level=>level.done<level.total));
-  const routeIndex=currentIndex<0?Math.max(0,route.length-1):currentIndex;
-  const currentStop=route[routeIndex];
-  const currentUnit=currentStop?.units.find(level=>level.done<level.total)||currentStop?.units[0];
-  const routeHeight=(route.length-1)*100+138;
-  const routePath=route.reduce((path,stop,index)=>index?
-    `${path} C${route[index-1].x} ${index*100+10} ${stop.x} ${index*100+10} ${stop.x} ${index*100+60}` :
-    `M${stop.x} 60`,"");
   const activeTab=Math.max(0,tabs.findIndex(tab=>tab.screen===(["game","warmup"].includes(screen)?"play":screen==="onboard"?"me":screen)));
   const hasTabs=ready&&!!learner?.profile.course&&["map","play","game","warmup","culture","community","me","onboard"].includes(screen);
   const run=async(task:()=>Promise<void>)=>{
@@ -129,7 +109,23 @@ export default function Home(){
     try {
       const state=await request<Learner>("/me",auth);
       setLearner(state);
-      if(state.profile.course){setProfile(state.profile as Profile);setScreen("map");}
+      if(state.profile.course){
+        setProfile({...defaultProfile,...state.profile});
+        const route=await request<Journey>("/journey",auth);
+        setJourney(route);
+        const resume=new URLSearchParams(location.search).get("session");
+        if(resume){
+          const [node,mode]=resume.split(":") as [string,Mode];
+          if(/^\d+-[1-4]$/.test(node)&&["normal","placement"].includes(mode)){
+            try{
+              const next=await request<Activity>("/session/"+node+"/"+mode+"?view=1",auth);
+              setSession({node,mode});setActivity(next);setFeedback(undefined);setScreen("lesson");return;
+            }catch(e){if(!(e instanceof Error)||e.message!=="lesson_locked")throw e;}
+          }
+          clearSessionURL();
+        }
+        setScreen("map");
+      }
       else setScreen("onboard");
     }catch(e){if(!(e instanceof Error)||e.message!=="sign_in")throw e;setLearner(null);setScreen("start");}
   };
@@ -165,40 +161,57 @@ export default function Home(){
   },[]);
   useEffect(()=>{document.documentElement.lang=lang?"hi":"en";document.documentElement.dataset.theme=dark?"dark":"light";
     document.documentElement.style.fontSize=size+"px";},[lang,dark,size]);
-  useEffect(()=>{view.current?.scrollTo({top:0});},[screen]);
+  useEffect(()=>{
+    view.current?.scrollTo({top:0});
+    if(screen!=="map" || !journey?.current)return;
+    const frame=requestAnimationFrame(()=>{
+      const target=document.getElementById("current-lesson");
+      const container=view.current;
+      if(target&&container&&target.getBoundingClientRect().bottom>container.getBoundingClientRect().bottom){
+        target.scrollIntoView({block:"center"});
+      }
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[screen,journey?.current?.id]);
   useEffect(()=>{
     if(flipped.length!==2)return;
     const timer=window.setTimeout(()=>setFlipped([]),740);
     return ()=>window.clearTimeout(timer);
   },[flipped]);
-  const selectUnit=(selected:Unit)=>void run(async()=>{
-    const next=await request<Activity>("/lesson/"+selected.id,token);
-    setSheet(null);setUnit(selected);setActivity(next);setFeedback(undefined);setAnswer("");setWordOrder([]);setMatches([]);setScreen("lesson");
-  });
-  const advance=(value="")=>void run(async()=>{
-    const result=await request<{next:Activity;feedback:Feedback|null;stats?:Learner["stats"]}>("/lesson/"+unit?.id,token,"POST",
-      {item:activity?.id || activity?.item?.id,step:activity?.step,answer:value});
-    setActivity(result.next);setFeedback(result.feedback||undefined);setAnswer("");setWordOrder([]);setMatches([]);
-    const latestStats=result.stats;
-    if(latestStats)setLearner(previous=>previous&&({...previous,stats:latestStats}));
-  });
-  function play(entry:Entry,rate:number){
-    if(entry.audio){const audio=new Audio("/service"+entry.audio);audio.playbackRate=rate;
-      void audio.play().catch(()=>setError("missingAudio"));return;}
-    const voice=window.speechSynthesis?.getVoices().find(v=>v.lang.toLowerCase().startsWith(profile.course));
-    const words=entry.speech||entry.native;
-    if(!voice||!words){setError("missingAudio");return;}
-    const utterance=new SpeechSynthesisUtterance(words);utterance.voice=voice;utterance.rate=rate;
-    utterance.onerror=()=>setError("missingAudio");window.speechSynthesis.speak(utterance);
+  function clearSessionURL(){
+    const url=new URL(location.href);
+    url.searchParams.delete("session");
+    history.replaceState(null,"",url);
   }
+  async function openSession(node:string,mode:Mode="normal"){
+    const next=await request<Activity>("/session/"+node+"/"+mode,token);
+    const url=new URL(location.href);
+    url.searchParams.set("session",node+":"+mode);
+    history.replaceState(null,"",url);
+    setSession({node,mode});setActivity(next);setFeedback(undefined);setScreen("lesson");
+    view.current?.scrollTo({top:0});
+  }
+  const advance=(value="")=>void run(async()=>{
+    if(!session||!activity?.key)return;
+    const result=await request<{next:Activity;feedback:Feedback|null}>("/session/"+session.node+"/"+session.mode,token,"POST",
+      {key:activity.key,answer:value});
+    setActivity(result.next);setFeedback(result.feedback||undefined);
+    if(result.next.summary)setJourney(await request<Journey>("/journey",token));
+  });
+  const move=()=>void run(async()=>{
+    if(!activity?.summary?.passed&&session){await openSession(session.node,session.mode);return;}
+    if(journey?.current){await openSession(journey.current.id);return;}
+    clearSessionURL();await restore(token);
+  });
   const submitProfile=(event:FormEvent)=>{event.preventDefault();void run(async()=>{
     await request("/profile",token,"PUT",profile);
-    const known=await request<Word[]>("/cognates/"+profile.course,token);
+    const [known,english]=await Promise.all([request<Word[]>("/cognates/"+profile.course,token),request<Word[]>("/loanwords/"+profile.course,token)]);
+    setLoanwords(english);
     if(known.length){setWords(known);setWordIndex(0);setWordAnswer("");setCheckedWords({});setScreen("cognates");}
     else await restore(token);
   });};
   function deal(learned:Entry[]){
-    const tiles=learned.flatMap(item=>[{id:item.id,text:item.roman},{id:item.id,text:item.meaning[instruction]}]);
+    const tiles=learned.flatMap(item=>[{id:item.id,text:item.roman},{id:item.id,text:meaning(item)}]);
     for(let i=tiles.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[tiles[i],tiles[j]]=[tiles[j],tiles[i]];}
     setCards(tiles);setFlipped([]);setFound([]);setMoves(0);setScreen("game");
   }
@@ -218,24 +231,16 @@ export default function Home(){
       setFound([...found,cards[index].id]);setFlipped([]);
     }else setFlipped([previous,index]);
   };
-  const entry=activity?.item;
-  const characters=entry?.native?.match(/^[\p{L}\p{M}]+/u)?.[0];
-  const quiz=activity?.quiz;
   const known=words[wordIndex];
-  const goBack=()=>void run(()=>restore(token));
+  const goBack=()=>void run(async()=>{clearSessionURL();await restore(token);});
   return <div className={`phone-backdrop ${pagesPreview?"pages-showcase":""}`} data-skin={skin}>
     {pagesPreview&&<aside className="showcase-heritage" aria-label={t("browser_preview")}>
       <Peacock/><div className="showcase-brand">BHASHA</div><p className="showcase-tagline">{t("tagline")}</p>
       <div className="zig"/><p>{t("preview_courses")}</p>
     </aside>}
     <div className="phone-frame"><div className="bhasha-app">
-    {screen==="lesson"&&<header className="lesson-bar">
-      <button className="icon-button" onClick={goBack} disabled={busy} aria-label={t("back")}><Icon name="x"/></button>
-      <progress className="lesson-progress" aria-label={t("unit_progress")} value={activity?.progress||0} max={activity?.totalSteps||1}/>
-      <span className="status-chip heart" title={t("hearts")}><Icon name="heart" size={18}/><span className="sr-only">{t("hearts")} </span>{learner?.stats.hearts??0}</span>
-    </header>}
     <main className={`app-view screen-${screen}`} ref={view} aria-busy={busy}>
-      {ready&&pagesPreview&&screen!=="lesson"&&<p className="preview-notice"><strong>{t("browser_preview")}</strong> · {t("local_progress")}</p>}
+      {ready&&pagesPreview&&<p className="preview-notice"><strong>{t("browser_preview")}</strong> · {t("local_progress")} · {lang?"AI से बना · मातृभाषी समीक्षा बाकी":"AI-generated, pending native review"}</p>}
       {error&&<p role="alert">{t(error as Key)}</p>}
       {!ready&&<section className="launch-splash">
         <SplashMark/><span className="brand">BHASHA</span><p>{t("splash_tagline")}</p>
@@ -259,6 +264,10 @@ export default function Home(){
         {!hasTabs&&<button className="language-switch" aria-pressed={!!lang} onClick={()=>setLang(lang?0:1)}>{lang?"English":"हिन्दी"}</button>}
         <form onSubmit={submitProfile}>
         <div className="fields">
+          <label>{lang?"हिन्दी में अपने लिए संबोधन":"Hindi gendered wording"}<select value={profile.gender}
+            onChange={e=>setProfile({...profile,gender:e.target.value as Profile["gender"]})}>
+            <option value="neutral">{lang?"लिंग-रहित":"Gender-neutral"}</option><option value="f">{lang?"स्त्रीलिंग":"Feminine"}</option>
+            <option value="m">{lang?"पुल्लिंग":"Masculine"}</option></select></label>
           <label>{t("source")}<select value={profile.source} onChange={e=>setProfile({...profile,source:e.target.value as Profile["source"]})}>
             <option value="hi">{t("hi")}</option><option value="en">{t("en")}</option></select></label>
           <fieldset className="course-options"><legend>{t("course")}</legend>
@@ -277,53 +286,40 @@ export default function Home(){
             {[5,10,15,20].map(n=><option key={n}>{n}</option>)}</select></label>
         </div><div className="controls"><button className="primary" disabled={busy||!courses.length}>{t("start")}</button></div>
       </form></section>}
-      {screen==="cognates"&&known&&<section className="panel narrow"><h1>{t("cognates")}</h1><small>{t("cognateBadge")}</small>
-        <p>{t("cognatePrompt")}</p><p className="lessonPhrase">
-          <span lang="hi">{known.familiar}</span>
-          {lang===0&&<> · <span lang="en">{known.roman}</span></>}
+      {screen==="cognates"&&known&&<section className="panel narrow"><h1>{lang?"संस्कृत से आए साझा शब्द":"Shared Sanskrit-derived words"}</h1>
+        <p>{lang?"साझा हिन्दी शब्द चुनें":"Choose the related Hindi word"}</p><p className="lessonPhrase">
+          <span lang={profile.course}>{known.native}</span>
+
         </p>
         <div className="choices">{[words[(wordIndex+3)%words.length],known,words[(wordIndex+1)%words.length]].sort((a,b)=>a.roman.localeCompare(b.roman)).map(word=>
           <button key={word.roman} aria-pressed={wordAnswer===word.roman} onClick={()=>{
             setWordAnswer(word.roman);
             if(!(wordIndex in checkedWords))setCheckedWords({...checkedWords,[wordIndex]:word.roman===known.roman});
-          }}>{word.roman}</button>)}</div>
-        {wordAnswer&&<p role="status">{wordAnswer===known.roman?t("correct"):t("wrong")+" "+known.roman}</p>}
+          }}>{word.familiar}</button>)}</div>
+        {wordAnswer&&<p role="status">{wordAnswer===known.roman?t("correct"):t("wrong")+" "+known.familiar}</p>}
         {Object.keys(checkedWords).length>=5&&<p role="status">
           {t("familiar_score")} {Object.values(checkedWords).filter(Boolean).length}/{Object.keys(checkedWords).length}
         </p>}
         <div className="controls"><button onClick={()=>{setWordAnswer("");setWordIndex((wordIndex+1)%words.length);}}>{t("next")}</button>
-        <button className="primary" disabled={busy} onClick={goBack}>{t("yatra")}</button></div></section>}
+        <button className="primary" disabled={busy} onClick={goBack}>{t("yatra")}</button></div>
+        {loanwords.length>0&&<details><summary>{lang?"अंग्रेज़ी से लिए गए शब्द":"English loanwords"}</summary>
+          <ul>{loanwords.map(word=><li key={word.roman}>{word.roman} · <span lang={profile.course}>{word.native}</span></li>)}</ul>
+        </details>}</section>}
       {ready&&screen==="map"&&learner&&<>
         <h1>{t("yatra")}</h1>
         <div className="journey-chips">
-          {([["streak","flame"],["coins","coin"],["hearts","heart"]] as const).map(([key,icon])=>
-            <div className={`status-chip ${icon}`} key={key}><Icon name={icon} size={19}/><span className="sr-only">{t(key)} </span>{learner.stats[key]}</div>)}
+          {([["streak","flame"],["coins","coin"]] as const).map(([key,icon])=>
+            <div className={`status-chip ${icon}`} key={key}><Icon name={icon} size={19}/><span className="sr-only">{t(key)} </span>{(journey?.stats||learner.stats)[key]}</div>)}
           <button className="status-chip course-chip" onClick={()=>setSheet("course")} aria-label={t("change_course")}>
             <span lang={profile.course}>{currentCourse?.name||t("course")}</span><Icon name="chev" size={14}/>
           </button>
         </div>
-        {currentStop&&<Jharokha title={`${currentStop.city[lang]} · ${currentUnit?.title[lang]||t("survival")}`}>
-          {currentCourse?.label[lang]} · {currentStop.region[lang]}
-        </Jharokha>}
-        {route.length>0&&<ol className="journey-path" style={{height:routeHeight}}>
-          <svg className="journey-thread" viewBox={`0 0 360 ${routeHeight}`} preserveAspectRatio="none" aria-hidden="true">
-            <path className="thread-base" d={routePath}/>
-            <path className="thread-progress" d={routePath} pathLength="1" strokeDasharray={`${route.length>1?(currentIndex<0?1:routeIndex/(route.length-1)):0} 1`}/>
-          </svg>
-          {route.map((stop,index)=>{
-            const finished=stop.units.every(level=>level.done===level.total);
-            return <li key={stop.city[0]} style={{left:`${stop.x/3.6}%`,top:index*100+60}}>
-              <button className={`journey-node ${finished?"finished":index===routeIndex?"current":"upcoming"}`}
-                onClick={()=>setSheet(index)} aria-label={`${stop.city[lang]} · ${stop.units.map(level=>level.title[lang]).join(", ")}`}
-                disabled={busy}><Icon name={finished?"chk":stop.icon} size={28}/></button>
-              <span className="stop-label" aria-hidden="true">{stop.city[lang]}</span>
-            </li>;
-          })}
-        </ol>}
+        {journey&&<JourneyPath journey={journey} index={lang} busy={busy}
+          open={(node,mode)=>void run(()=>openSession(node,mode))}/>}
         <div className="app-group practice-goal"><div className="app-row">
           <span className="row-icon"><Icon name="goal"/></span>
-          <div className="row-text"><strong>{learner.stats.minutes}/{profile.goal} {t("practice")}</strong>
-            <progress aria-label={t("goal")} max={profile.goal} value={Math.min(learner.stats.minutes,profile.goal)}/></div>
+          <div className="row-text"><strong>{(journey?.stats||learner.stats).minutes}/{profile.goal} {t("practice")}</strong>
+            <progress aria-label={t("goal")} max={profile.goal} value={Math.min((journey?.stats||learner.stats).minutes,profile.goal)}/></div>
         </div></div>
       </>}
       {screen==="play"&&<><h1>{t("khel")}</h1><Jharokha title={t("ghoomar")}>{t("gamePrompt")}</Jharokha>
@@ -351,7 +347,7 @@ export default function Home(){
       {screen==="me"&&learner&&<><h1>{t("main_tab")}</h1>
         <div className="app-group app-profile">
           <div className="app-row"><span className="row-icon"><Icon name="me"/></span><div className="row-text"><strong>{t("you")}</strong>
-            <small>{learner.stats.xp} {t("xp")} · {currentCourse?.label[lang]}{learner.stats.achievement?" · "+t(learner.stats.achievement):""}</small></div></div>
+            <small>{(journey?.stats||learner.stats).xp} {t("xp")} · {currentCourse?.label[lang]}{learner.stats.achievement?" · "+t(learner.stats.achievement):""}</small></div></div>
           <button className="app-row" onClick={()=>setScreen("onboard")}><span className="row-icon"><Icon name="goal"/></span>
             <span className="row-text"><strong>{t("settings")}</strong><small>{t("goal")} · {profile.goal}</small></span><Icon name="chev" size={19}/>
           </button>
@@ -377,50 +373,12 @@ export default function Home(){
           {token&&client&&<button onClick={()=>void run(async()=>{await client.auth.signOut();setToken(undefined);setLearner(null);setScreen("start");})}>{t("signout")}</button>}
           <button onClick={()=>{if(confirm(t("confirmErase")))void run(async()=>{await request("/me",token,"DELETE");await client?.auth.signOut();setToken(undefined);setLearner(null);setScreen("start");});}}>{t("erase")}</button>
         </div>
+        {journey&&<Passport stamps={journey.stamps} index={lang}/>}
       </>}
-      {screen==="lesson"&&activity&&<section className="lesson-flow">
-        <h1>{unit?.title[lang]}</h1>
-        {profile.mode!=="speak"&&unit&&currentCourse?.script?.[unit.id-1]&&
-          <details className="panel"><summary>{t("script_practice")}</summary>
-            <p className="lessonPhrase" lang={profile.course}>{currentCourse.script[unit.id-1]}</p>
-          </details>}
-        {feedback?<div role="status" className={`feedback ${feedback.correct?"good":"retry"}`}><Icon name="lamp" size={36}/><strong>{t(feedback.correct?"correct":"wrong")}</strong>
-          {!feedback.correct&&<><p>{feedback.answer}</p><p>{feedback.usage[instruction]}</p></>}
-          <button className="primary" onClick={()=>setFeedback(undefined)}>{t("next")}</button></div>:
-          activity.complete?<div className="unit-done"><Peacock/><p role="status">{t("done")}</p><button className="primary" onClick={goBack}>{t("back")}</button></div>:
-          <><h2>{activity.step&&t(activity.step)}</h2>
-          <small>{t(entry?.status||activity.status||"draft")}</small>
-          {entry&&<><div className="phrase-bubble"><p className="lessonPhrase">{entry.roman}</p>
-            {profile.mode!=="speak"&&<><p lang={profile.course} className="lessonPhrase">{entry.native}</p>
-              {activity.step==="SEE"&&characters&&<details><summary>{t("script_practice")}</summary>
-                <p lang={profile.course}>{Array.from(new Intl.Segmenter(profile.course,{granularity:"grapheme"}).segment(characters),part=>part.segment).join(" · ")}</p>
-                <label>{t("copy_script")}<input key={entry.id} onChange={e=>setAnswer(e.target.value)} autoComplete="off"/></label>
-                <span role="status">{answer.normalize()===entry.native?.normalize()?t("correct"):""}</span>
-              </details>}</>}
-            <p lang="hi">{entry.familiar} · <small>{t("approximate")}</small></p><p>{entry.meaning[instruction]}</p></div>
-            {activity.step==="HEAR"&&<div className="controls">
-              {entry.audio||entry.native||entry.speech?<><button onClick={()=>play(entry,1)}>{t("normal")}</button><button onClick={()=>play(entry,.7)}>{t("slow")}</button>
-              {(!entry.audio||entry.audioKind==="tts")&&<small>{t("tts")}</small>}</>:<p>{t("missingAudio")}</p>}</div>}
-            {["UNDERSTAND","USE"].includes(activity.step||"")&&<><p>{entry.usage[instruction]}</p><small>{t("spoken")}</small></>}
-            <div className="lesson-actions"><button className="primary" disabled={busy} onClick={()=>advance()}>{t("next")}</button></div>
-          </>}
-          {quiz&&<form onSubmit={e=>{e.preventDefault();advance(quiz.pairs?matches.join(" | "):quiz.kind==="build"?wordOrder.map(i=>quiz.options[i]).join(" "):answer);}}>
-            <p>{t(quiz.kind)}</p>{quiz.prompt&&<p className="lessonPhrase phrase-bubble">{quiz.prompt}</p>}
-            {quiz.audio&&<audio controls preload="none" src={"/service"+quiz.audio}/>}
-            {quiz.kind==="build"&&<p className="word-tray" aria-live="polite">{wordOrder.map(i=>quiz.options[i]).join(" ")}</p>}
-            {quiz.pairs?<div className="fields">{quiz.pairs.map((pair,index)=><label key={pair}>{pair}
-              <select value={matches[index]||""} onChange={e=>setMatches(quiz.pairs!.map((_,i)=>i===index?e.target.value:matches[i]||""))}>
-                <option value="">{t("choose_match")}</option>
-                {quiz.options.map(option=><option key={option}>{option}</option>)}
-              </select></label>)}</div>:quiz.options.length?<div className={`choices ${quiz.kind==="build"?"word-bank":"lesson-choices"}`}>{quiz.options.map((option,index)=>
-              <button type="button" key={index} disabled={busy||wordOrder.includes(index)}
-                aria-pressed={quiz.kind==="build"?wordOrder.includes(index):answer===option}
-                onClick={()=>quiz.kind==="build"?setWordOrder([...wordOrder,index]):setAnswer(option)}>{option}</button>)}</div>:
-              <label>{t("fill")}<input value={answer} onChange={e=>setAnswer(e.target.value)}/></label>}
-            <div className="controls lesson-actions">{quiz.kind==="build"&&<button type="button" onClick={()=>setWordOrder([])}>{t("reset")}</button>}
-            <button className="primary" disabled={busy||(quiz.pairs?quiz.pairs.some((_,i)=>!matches[i]):!answer&&!wordOrder.length)}>{t("submit")}</button></div>
-          </form>}</>}
-      </section>}
+      {screen==="lesson"&&activity&&<GuidedSession
+        key={activity.key||activity.node+"-"+activity.mode+"-summary"} activity={activity}
+        index={instruction} ui={lang} course={profile.course} gender={profile.gender} streak={journey?.stats.streak||0} busy={busy}
+        feedback={feedback} quit={goBack} send={advance} move={move} dismiss={()=>setFeedback(undefined)}/>}
       {screen==="warmup"&&<section><h1>{t("ghoomar")}</h1><p className="muted">{t("ghoomar_intro")}</p>
         <div className="app-group">{warmup.map(entry=><div className="app-row" key={entry.id}>
           <span className="row-icon"><Icon name="kolam"/></span><span className="row-text">
@@ -450,14 +408,6 @@ export default function Home(){
       {tabs.map((tab,index)=><button key={tab.screen} aria-current={activeTab===index?"page":undefined} disabled={busy}
         onClick={tab.screen==="map"?goBack:()=>setScreen(tab.screen)}><Icon name={tab.icon} size={25}/><span>{t(tab.label)}</span></button>)}
     </nav>}
-    {typeof sheet==="number"&&route[sheet]&&<Sheet title={route[sheet].city[lang]} close={()=>setSheet(null)}>
-      <p className="muted">{route[sheet].region[lang]}</p><div className="app-group">
-        {route[sheet].units.map(level=><button className="app-row" key={level.id} disabled={busy} onClick={()=>selectUnit(level)}>
-          <span className="row-icon"><Icon name={level.done===level.total?"chk":"book"}/></span><strong className="row-text">{level.title[lang]}</strong>
-          <span>{level.done}/{level.total}</span><Icon name="chev" size={17}/>
-        </button>)}
-      </div>
-    </Sheet>}
     {sheet==="course"&&<Sheet title={t("change_course")} close={()=>setSheet(null)}><div className="app-group">
       {courses.map(course=><button className="app-row" key={course.id} onClick={()=>{
         setProfile({...profile,course:course.id});setSheet(null);setScreen("onboard");
@@ -466,4 +416,3 @@ export default function Home(){
     </div></Sheet>}
   </div></div></div>;
 }
-

@@ -1,0 +1,311 @@
+{
+  "ta": {
+    "legs": [
+      {
+        "id": "ta-1",
+        "place": [
+          "Chennai Central",
+          "चेन्नई सेंट्रल"
+        ],
+        "region": [
+          "Tamil Nadu",
+          "तमिलनाडु"
+        ],
+        "art": "arch",
+        "story": [
+          "Greet someone and count your bags after arriving.",
+          "पहुँचने पर किसी का अभिवादन करें और अपने बैग गिनें।"
+        ],
+        "units": [
+          1,
+          2
+        ],
+        "stamp": {
+          "label": [
+            "Chennai Central",
+            "चेन्नई सेंट्रल"
+          ],
+          "art": "arch"
+        }
+      },
+      {
+        "id": "ta-2",
+        "place": [
+          "Chennai",
+          "चेन्नई"
+        ],
+        "region": [
+          "Tamil Nadu",
+          "तमिलनाडु"
+        ],
+        "art": "kolam",
+        "story": [
+          "Order breakfast and shop for daily essentials.",
+          "नाश्ता मँगाएँ और ज़रूरत का सामान खरीदें।"
+        ],
+        "units": [
+          3,
+          5
+        ],
+        "stamp": {
+          "label": [
+            "Chennai",
+            "चेन्नई"
+          ],
+          "art": "kolam"
+        }
+      },
+      {
+        "id": "ta-3",
+        "place": [
+          "Chennai to Mahabalipuram by bus",
+          "चेन्नई से महाबलीपुरम बस से"
+        ],
+        "region": [
+          "Tamil Nadu",
+          "तमिलनाडु"
+        ],
+        "art": "star8",
+        "story": [
+          "Buy a bus ticket and find your way from the stop.",
+          "बस का टिकट लें और स्टॉप से रास्ता पूछें।"
+        ],
+        "units": [
+          4,
+          6
+        ],
+        "stamp": {
+          "label": [
+            "Chennai to Mahabalipuram by bus",
+            "चेन्नई से महाबलीपुरम बस से"
+          ],
+          "art": "star8"
+        }
+      },
+      {
+        "id": "ta-4",
+        "place": [
+          "Madurai",
+          "मदुरै"
+        ],
+        "region": [
+          "Tamil Nadu",
+          "तमिलनाडु"
+        ],
+        "art": "lamp",
+        "story": [
+          "Make plans and visit your family.",
+          "मिलने का समय तय करें और परिवार से मिलने जाएँ।"
+        ],
+        "units": [
+          9,
+          8
+        ],
+        "stamp": {
+          "label": [
+            "Madurai",
+            "मदुरै"
+          ],
+          "art": "lamp"
+        }
+      },
+      {
+        "id": "ta-5",
+        "place": [
+          "Vellore",
+          "वेल्लोर"
+        ],
+        "region": [
+          "Tamil Nadu",
+          "तमिलनाडु"
+        ],
+        "art": "chest",
+        "story": [
+          "Describe a health concern and ask for help.",
+          "अपनी तबीयत के बारे में बताएँ और मदद माँगें।"
+        ],
+        "units": [
+          7,
+          10
+        ],
+        "stamp": {
+          "label": [
+            "Vellore",
+            "वेल्लोर"
+          ],
+          "art": "chest"
+        }
+      }
+    ]
+  },
+  "te": {
+    "legs": [
+      {
+        "id": "te-1",
+        "place": [
+          "Secunderabad Station",
+          "सिकंदराबाद स्टेशन"
+        ],
+        "region": [
+          "Telangana",
+          "तेलंगाना"
+        ],
+        "art": "arch",
+        "story": [
+          "Greet someone and count your bags at the station.",
+          "स्टेशन पर किसी का अभिवादन करें और अपने बैग गिनें।"
+        ],
+        "units": [
+          1,
+          2
+        ],
+        "stamp": {
+          "label": [
+            "Secunderabad Station",
+            "सिकंदराबाद स्टेशन"
+          ],
+          "art": "arch"
+        }
+      },
+      {
+        "id": "te-2",
+        "place": [
+          "Charminar bazaar",
+          "चारमीनार बाज़ार"
+        ],
+        "region": [
+          "Telangana",
+          "तेलंगाना"
+        ],
+        "art": "kolam",
+        "story": [
+          "Order a snack and bargain at a market stall.",
+          "नाश्ता मँगाएँ और दुकान पर मोलभाव करें।"
+        ],
+        "units": [
+          3,
+          5
+        ],
+        "stamp": {
+          "label": [
+            "Charminar bazaar",
+            "चारमीनार बाज़ार"
+          ],
+          "art": "kolam"
+        }
+      },
+      {
+        "id": "te-3",
+        "place": [
+          "Hyderabad to Vijayawada by train",
+          "हैदराबाद से विजयवाड़ा ट्रेन से"
+        ],
+        "region": [
+          "Telangana → Andhra Pradesh",
+          "तेलंगाना → आंध्र प्रदेश"
+        ],
+        "art": "star8",
+        "story": [
+          "Ask for a ticket and find the right platform.",
+          "टिकट माँगें और सही प्लेटफ़ॉर्म तक पहुँचें।"
+        ],
+        "units": [
+          4,
+          6
+        ],
+        "stamp": {
+          "label": [
+            "Hyderabad to Vijayawada by train",
+            "हैदराबाद से विजयवाड़ा ट्रेन से"
+          ],
+          "art": "star8"
+        }
+      },
+      {
+        "id": "te-4",
+        "place": [
+          "Rajahmundry",
+          "राजमुंदरी"
+        ],
+        "region": [
+          "Andhra Pradesh",
+          "आंध्र प्रदेश"
+        ],
+        "art": "lamp",
+        "story": [
+          "Agree on a time to visit relatives.",
+          "रिश्तेदारों से मिलने का समय तय करें।"
+        ],
+        "units": [
+          9,
+          8
+        ],
+        "stamp": {
+          "label": [
+            "Rajahmundry",
+            "राजमुंदरी"
+          ],
+          "art": "lamp"
+        }
+      },
+      {
+        "id": "te-5",
+        "place": [
+          "Visakhapatnam",
+          "विशाखापत्तनम"
+        ],
+        "region": [
+          "Andhra Pradesh",
+          "आंध्र प्रदेश"
+        ],
+        "art": "chest",
+        "story": [
+          "Find medical help and respond to an emergency.",
+          "इलाज के लिए मदद ढूँढ़ें और आपात स्थिति में बात करें।"
+        ],
+        "units": [
+          7,
+          10
+        ],
+        "stamp": {
+          "label": [
+            "Visakhapatnam",
+            "विशाखापत्तनम"
+          ],
+          "art": "chest"
+        }
+      }
+    ]
+  },
+  "kn": {
+    "legs": [
+      {
+        "id": "kn-1",
+        "place": [
+          "Bengaluru",
+          "बेंगलुरु"
+        ],
+        "region": [
+          "Karnataka",
+          "कर्नाटक"
+        ],
+        "art": "arch",
+        "story": [
+          "Say hello and meet someone in Bengaluru.",
+          "बेंगलुरु में अभिवादन करें और किसी से मिलें।"
+        ],
+        "units": [
+          1
+        ],
+        "stamp": {
+          "label": [
+            "Bengaluru",
+            "बेंगलुरु"
+          ],
+          "art": "arch"
+        }
+      }
+    ],
+    "preview": true
+  }
+}

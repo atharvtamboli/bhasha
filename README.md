@@ -14,7 +14,7 @@ BHASHA helps you learn spoken Tamil and Telugu through Hindi or English. Explore
 
 1. [Open BHASHA](https://atharvtamboli.github.io/bhasha/) and choose **Start as a guest**.
 2. Pick Tamil or Telugu and your learning mode.
-3. Tap **Madurai** to start **Greetings**, or open **Khel → Ghoomar Match** for a twelve-card warm-up.
+3. Choose **Continue** to start your current lesson. Finish a leg to earn a stamp in your Bharat Passport.
 
 | In the browser preview | In the full stack |
 | --- | --- |
@@ -25,3 +25,5 @@ The Pages edition uses public seed content and saves progress in this browser. I
 ## Build and contribute
 
 The learner app is in `web/`, the service in `api/`, and the shared course data in `content/`. The Pages workflow exports the same public curriculum for the browser preview and publishes the static build. The full app is available through Docker Compose or separate local processes. [Development guide](docs/development.md) · [Content review](admin/README.md).
+
+[Phase 1.5 report and manual checks](docs/phase-1.5-review.md)

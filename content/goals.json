@@ -1,0 +1,142 @@
+[
+  [
+    [
+      "greet someone and ask how they are",
+      "अभिवादन करके हाल पूछ सकते हैं"
+    ],
+    [
+      "make a polite request and answer yes or no",
+      "विनम्र अनुरोध कर हाँ या ना कह सकते हैं"
+    ],
+    [
+      "apologize, say goodbye and signal confusion",
+      "माफ़ी माँग सकते हैं, विदा ले सकते हैं और बता सकते हैं कि बात समझ नहीं आई"
+    ]
+  ],
+  [
+    [
+      "count from one to four",
+      "एक से चार तक गिन सकते हैं"
+    ],
+    [
+      "count from five to seven",
+      "पाँच से सात तक गिन सकते हैं"
+    ],
+    [
+      "count from eight to ten",
+      "आठ से दस तक गिन सकते हैं"
+    ]
+  ],
+  [
+    [
+      "ask for a drink and check what is available",
+      "पेय माँग सकते हैं और पूछ सकते हैं कि क्या मिलेगा"
+    ],
+    [
+      "order a dosa and ask for the bill",
+      "डोसा और बिल माँग सकते हैं"
+    ],
+    [
+      "describe the food, ask for takeaway or decline",
+      "खाने की तारीफ़ कर सकते हैं, उसे पैक करा सकते हैं या मना कर सकते हैं"
+    ]
+  ],
+  [
+    [
+      "find a bus stop and ask about the fare",
+      "बस स्टॉप का पता और किराया पूछ सकते हैं"
+    ],
+    [
+      "buy a ticket and find a seat",
+      "टिकट ले सकते हैं और सीट ढूँढ़ सकते हैं"
+    ],
+    [
+      "tell a driver where you will get off",
+      "ड्राइवर को बता सकते हैं कि कहाँ उतरना है"
+    ]
+  ],
+  [
+    [
+      "ask a price, bargain and accept an offer",
+      "दाम पूछ सकते हैं, मोलभाव कर सकते हैं और सौदा स्वीकार कर सकते हैं"
+    ],
+    [
+      "ask about sizes and change",
+      "साइज़ और छुट्टे पैसे के बारे में पूछ सकते हैं"
+    ],
+    [
+      "ask for a bag and pay by card",
+      "थैला माँग सकते हैं और कार्ड से भुगतान कर सकते हैं"
+    ]
+  ],
+  [
+    [
+      "follow turns and ask whether a place is nearby",
+      "मोड़ के निर्देश समझ सकते हैं और पूछ सकते हैं कि जगह पास है"
+    ],
+    [
+      "ask how far to go and understand a crossing",
+      "दूरी पूछ सकते हैं और सड़क पार करने का निर्देश समझ सकते हैं"
+    ],
+    [
+      "locate a place and ask someone to show the way",
+      "जगह ढूँढ़ सकते हैं और किसी से रास्ता दिखाने को कह सकते हैं"
+    ]
+  ],
+  [
+    [
+      "describe common symptoms",
+      "आम लक्षण बता सकते हैं"
+    ],
+    [
+      "find a hospital, doctor or pharmacy",
+      "अस्पताल, डॉक्टर या दवा की दुकान ढूँढ़ सकते हैं"
+    ],
+    [
+      "mention a cough, dizziness or an allergy",
+      "खाँसी, चक्कर या एलर्जी के बारे में बता सकते हैं"
+    ]
+  ],
+  [
+    [
+      "address an older person respectfully",
+      "बड़ों को सम्मान से संबोधित कर सकते हैं"
+    ],
+    [
+      "offer someone a seat and name your parents",
+      "किसी को बैठने के लिए कह सकते हैं और माता-पिता का ज़िक्र कर सकते हैं"
+    ],
+    [
+      "name younger siblings and a grandmother",
+      "छोटे भाई-बहन और दादी-नानी का ज़िक्र कर सकते हैं"
+    ]
+  ],
+  [
+    [
+      "say whether something happens today, tomorrow or yesterday",
+      "बता सकते हैं कि कोई बात आज, आने वाले कल या बीते कल की है"
+    ],
+    [
+      "make plans for later, morning or evening",
+      "बाद के लिए, सुबह या शाम की योजना बना सकते हैं"
+    ],
+    [
+      "ask the time and name two days of the week",
+      "समय पूछ सकते हैं और हफ़्ते के दो दिन बता सकते हैं"
+    ]
+  ],
+  [
+    [
+      "ask for help and report a fire",
+      "मदद माँग सकते हैं और आग लगने की सूचना दे सकते हैं"
+    ],
+    [
+      "report an accident, a lost phone or being lost",
+      "दुर्घटना, फ़ोन खोने या रास्ता भूलने की बात बता सकते हैं"
+    ],
+    [
+      "tell someone to wait, be careful or say you are safe",
+      "रुकने और सावधान रहने को कह सकते हैं और बता सकते हैं कि आप सुरक्षित हैं"
+    ]
+  ]
+]
