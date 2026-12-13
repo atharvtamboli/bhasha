@@ -95,51 +95,66 @@ def meaning_for(entry, source, gender):
     return localized(entry["meaning"], source, gender)
 
 
-def questions(new, prior, review, source, gender, seed, assessment):
+def questions(new, prior, review, source, gender, seed, assessment, widen=False):
     rng = Random(seed)
     pool = new + prior
     used = set()
+    option_sets = set()
+
     def meaning(entry):
         return meaning_for(entry, source, gender)
 
+    def situation(entry):
+        return localized(entry["example"], source, gender)
+
+    def reserve(options):
+        signature = tuple(sorted(options))
+        if signature in option_sets:
+            return False
+        option_sets.add(signature)
+        return True
+
     def make(entry, stage, kind, key):
-        wanted = entry["roman"] if kind in ("produce", "context", "build") else meaning(entry)
-        field = (lambda other: other["roman"]) if kind in ("produce", "context", "build") else meaning
+        field = (lambda other: other["roman"]) if kind in ("produce", "context", "build") else (
+            situation if kind == "situation" else meaning)
+        wanted = field(entry)
         alternatives = rng.shuffle([e for e in pool if e["id"] != entry["id"]])
         alternatives.sort(key=lambda e: e["unit"] != entry["unit"])
         values = list(dict.fromkeys(field(e) for e in alternatives if field(e) != wanted))
         quiz = {"kind": kind, "prompt": entry["roman"], "options": []}
         if kind == "match":
-            partners = [entry]
-            for other in alternatives:
-                if all(meaning(other) != meaning(p) and other["roman"] != p["roman"] for p in partners):
-                    partners.append(other)
-                if len(partners) == 3:
-                    break
-            if len(partners) == 3:
+            for first, second in combinations(alternatives, 2):
+                partners = [entry, first, second]
                 ordered = [meaning(p) for p in partners]
-                quiz.update(prompt="", pairs=[p["roman"] for p in partners], options=rng.shuffle(ordered))
-                return {"key": key, "item": entry, "stage": stage, "quiz": quiz, "answer": " | ".join(ordered)}
+                if len(set(ordered)) == 3 and len({p["roman"] for p in partners}) == 3 and reserve(ordered):
+                    quiz.update(prompt="", pairs=[p["roman"] for p in partners], options=rng.shuffle(ordered))
+                    return {"key": key, "item": entry, "stage": stage, "quiz": quiz, "answer": " | ".join(ordered)}
             kind = quiz["kind"] = "recognize"
         if kind == "build":
             words = entry["roman"].strip("?.!").split()
             decoys = list(dict.fromkeys(word for e in alternatives for word in e["roman"].strip("?.!").split()
                                         if word not in words))
-            if len(words) >= 3 and decoys:
-                quiz.update(prompt=meaning(entry), options=rng.shuffle(words + decoys[:2]), count=len(words))
-                return {"key": key, "item": entry, "stage": stage, "quiz": quiz, "answer": " ".join(words)}
+            if len(words) >= 3:
+                for size in (2, 1):
+                    for decoy in combinations(decoys, size):
+                        options = words + list(decoy)
+                        if reserve(options):
+                            quiz.update(prompt=meaning(entry), options=rng.shuffle(options), count=len(words))
+                            return {"key": key, "item": entry, "stage": stage, "quiz": quiz, "answer": " ".join(words)}
             kind = quiz["kind"] = "context"
         choices = None
         for size in (3, 2, 1):
             for candidate in combinations(values, size):
                 signature = tuple(sorted(candidate))
-                if signature not in used:
+                if signature not in used and reserve([wanted, *candidate]):
                     choices = list(candidate)
                     used.add(signature)
                     break
             if choices:
                 break
         if choices is None:
+            if widen and kind != "situation":
+                return make(entry, stage, "situation", key)
             raise ValueError("Insufficient distinct distractors")
         quiz["options"] = rng.shuffle([wanted, *choices])
         if kind in ("produce", "context"):
@@ -148,7 +163,8 @@ def questions(new, prior, review, source, gender, seed, assessment):
             quiz["prompt"] = ""
             quiz["context"] = localized(entry["example"], source, gender)
         if kind == "listen":
-            quiz.update(prompt="", audio=entry["audio"], audioKind=entry.get("audioKind"))
+            quiz.update(prompt="", audio=entry["audio"], audioKind=entry.get("audioKind"),
+                        audioProvider=entry.get("audioProvider"))
         return {"key": key, "item": entry, "stage": stage, "quiz": quiz, "answer": wanted}
 
     shuffled = rng.shuffle(new)
@@ -166,7 +182,7 @@ def questions(new, prior, review, source, gender, seed, assessment):
     if buildable:
         focus[10] = buildable
     kinds = ["recognize"] * 4 + ["produce", "listen" if audible else "produce", "recognize",
-                                              "match", "produce", "context", "build", "context"]
+                                              "match", "situation" if widen else "produce", "context", "build", "context"]
     main = [make(e, STAGES[i], kinds[i], f"q{i}") for i, e in enumerate(focus)]
     for i, card in enumerate(main):
         # Reserve alternative choice sets while the seed is in scope.
@@ -208,7 +224,7 @@ def start(course, state, profile, node_id, mode, seed, now):
     due = [e for e in prior if state["known"][e["id"]]["due"] <= now]
     review = due if due else prior
     assess = mode == "placement" or number == 4
-    cards = questions(new, prior, review, int(profile["source"] == "hi"), profile.get("gender"), seed, assess)
+    cards = questions(new, prior, review, int(profile["source"] == "hi"), profile.get("gender"), seed, assess, widen=number == 1 and not assess)
     if not assess:
         for i, entry in reversed(list(enumerate(new))):
             cards[:0] = [{"key": f"m{i}", "stage": "meet", "item": entry},

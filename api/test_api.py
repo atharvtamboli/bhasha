@@ -134,5 +134,5 @@ class ApiRules(unittest.TestCase):
             for entry in rows:
                 self.assertTrue(all(entry[key] for key in ("roman","native","usage","example","audio")))
                 self.assertEqual("ai_generated", entry["status"])
-            self.assertEqual(12, len(self.client.get(f"/cognates/{course}").json()))
+            self.assertGreaterEqual(len(self.client.get(f"/cognates/{course}").json()), 30)
         self.assertEqual(set(COURSES), {row["id"] for row in self.client.get("/courses").json()})

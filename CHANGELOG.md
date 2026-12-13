@@ -1,5 +1,11 @@
 # Changelog
 
+## Phase 2 additions
+
+- Added 210 target-language examples, 36 Sanskrit-derived cognates per language and varied first-lesson option sets.
+- Added optional Sarvam Bulbul speech with labelled eSpeak NG fallback and 10 listening samples per language.
+- Added live Pages playback verification for Tamil and Telugu teaching cards and all three sample lists.
+
 ## Phase 1.5
 
 - Added fixed lesson attempts with Meet, Recall, Warm-up, Practice and Use it, plus checkpoint and optional placement assessments.

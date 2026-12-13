@@ -380,3 +380,17 @@ progress{accent-color:var(--rose);}
 .guided-session .built-phrase { display: block; min-height: 1.5rem; }
 .guided-session .unit-done ul { display: grid; gap: .75rem; padding: 0; list-style: none; }
 .guided-session .unit-done .controls { justify-content: center; }
+.guided-session .example-turns {
+  display: grid;
+  gap: .35rem;
+  margin-block: .4rem;
+}
+.guided-session .example-turns p {
+  width: fit-content;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: .35rem .65rem;
+  border-radius: .45rem;
+  background: var(--bg);
+}
+.guided-session .example-turns p:nth-child(even) { justify-self: end; }

@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {GuidedSession, JourneyPath, Passport, type Feedback, type Journey} from "./guided";
@@ -241,6 +242,7 @@ export default function Home(){
     <div className="phone-frame"><div className="bhasha-app">
     <main className={`app-view screen-${screen}`} ref={view} aria-busy={busy}>
       {ready&&pagesPreview&&<p className="preview-notice"><strong>{t("browser_preview")}</strong> · {t("local_progress")} · {lang?"AI से बना · मातृभाषी समीक्षा बाकी":"AI-generated, pending native review"}</p>}
+      {ready&&pagesPreview&&screen==="start"&&<p><Link href="/audio-samples">{lang?"ऑडियो नमूने":"Audio samples"}</Link></p>}
       {error&&<p role="alert">{t(error as Key)}</p>}
       {!ready&&<section className="launch-splash">
         <SplashMark/><span className="brand">BHASHA</span><p>{t("splash_tagline")}</p>

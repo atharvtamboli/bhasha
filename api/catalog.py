@@ -1,4 +1,6 @@
 import json
+import os
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1] / "content"
@@ -21,6 +23,28 @@ GENDERED = {
 }
 
 EXAMPLES = [line.split("|") for line in (ROOT / "examples.tsv").read_text(encoding="utf-8").splitlines()]
+
+def seed_audio_directory():
+    return Path(os.getenv("SEED_AUDIO_DIRECTORY", Path(__file__).resolve().parent / "seed-audio"))
+
+
+def with_audio_manifest(catalog, directory):
+    manifest = directory / "manifest.json"
+    if not manifest.is_file():
+        return catalog
+    providers = json.loads(manifest.read_text(encoding="utf-8"))["providers"]
+    return {key: {**entry, "audioProvider": providers.get(key)} for key, entry in catalog.items()}
+
+
+def example_rows(course):
+    return [line.strip().split("|") for line in (ROOT / f"examples-{course}.tsv").read_text(encoding="utf-8").splitlines()
+            if line.strip()]
+
+
+def render_example(turns, native):
+    return [re.sub(r"\*([?!.])", lambda match: native.rstrip("?!.") + match[1], turn)
+            .replace("*", native) for turn in turns]
+
 
 # Explicit grapheme mapping for Telugu. Short e/o use their closest familiar Hindi vowels.
 TELUGU = {}
@@ -45,6 +69,10 @@ def load_catalog():
     result = {}
     for key, config in COURSES.items():
         groups = (ROOT / config["file"]).read_text(encoding="utf-8").strip().split("\n\n")
+        target_examples = example_rows(key)
+        if len(target_examples) != sum(len(group.splitlines()) for group in groups):
+            raise ValueError(f"Every {key} entry needs a target-language example")
+        target_examples = iter(target_examples)
         for unit, group in enumerate(groups):
             for index, line in enumerate(group.splitlines()):
                 values = line.split("|")
@@ -64,6 +92,7 @@ def load_catalog():
                     "familiarSource": "telugu_graphemes_unreviewed" if familiar(native, key) else None,
                     "status": "ai_generated", "register": "spoken", "region": config["locale"],
                     "usage": example, "example": example,
+                    "targetExample": render_example(next(target_examples), native),
                     "reviewNotes": "Check spoken wording and romanization with native reviewers"
                     if item_id in {"ta-1-5", "ta-10-2", "te-10-2", "te-10-9"} else None,
                     "audio": f"/seed-audio/{item_id}.mp3", "audioKind": "tts",
@@ -71,4 +100,4 @@ def load_catalog():
     return result
 
 
-CATALOG = load_catalog()
+CATALOG = with_audio_manifest(load_catalog(), seed_audio_directory())
