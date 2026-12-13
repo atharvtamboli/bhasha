@@ -1,0 +1,22 @@
+name: Verify public BHASHA audio playback
+on:
+  push:
+    branches: [phase-1.5-live-verification]
+permissions:
+  contents: read
+jobs:
+  public-playback:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - run: node tests/live-pages.mjs
+        working-directory: web
