@@ -13,6 +13,7 @@ from catalog import COURSES, ROOT, UNITS, familiar
 from db import dialect_insert, engine, items, progress, retired
 from fastapi import APIRouter, File, Form, HTTPException, Request, Response, UploadFile
 from pydantic import BaseModel, Field
+from speech import SpeechAdapter
 from sqlalchemy import delete, select, update
 
 router = APIRouter()
@@ -35,6 +36,7 @@ class Edit(BaseModel):
     roman: str = Field(min_length=1, max_length=300)
     familiar: str | None = Field(default=None, max_length=300)
     usage: tuple[str, str]
+    targetExample: list[str] | None = Field(None, max_length=3)
     status: Literal["draft", "ai_generated", "linguist_reviewed", "native_verified"] = "draft"
     speech_register: Literal["spoken", "formal"] = Field("spoken", alias="register")
 
@@ -47,6 +49,7 @@ def store(connection, value):
     entry["region"] = COURSES[value.course]["locale"]
     entry["familiar"] = None if value.course == "ta" else value.familiar or familiar(value.native, value.course)
     entry["example"] = list(value.usage)
+    entry["targetExample"] = value.targetExample or prior.get("targetExample")
     if list(value.meaning) == prior.get("meaning"):
         entry["hindiVariants"] = prior.get("hindiVariants")
     entry["reviewNotes"] = prior.get("reviewNotes")
@@ -57,6 +60,7 @@ def store(connection, value):
     same_recording = all(prior.get(key) == entry[key] for key in ("native", "course"))
     entry["audio"] = prior.get("audio") if same_recording else None
     entry["audioKind"] = prior.get("audioKind") if same_recording else None
+    entry["audioProvider"] = prior.get("audioProvider") if same_recording else None
     if same_recording and prior.get("recordingConsentAt"):
         entry["recordingConsentAt"] = prior["recordingConsentAt"]
     if not same_recording:
@@ -116,12 +120,6 @@ def bulk_import(request: Request, data: Annotated[UploadFile, File()]):
     return {"count": len(values)}
 
 
-class SpeechAdapter:
-    def synthesize(self, phrase, locale):
-        return run(["espeak-ng", "--stdout", "-v", locale.split("-")[0], "--stdin"],
-                   input=phrase.encode(), capture_output=True, timeout=15, check=True).stdout
-
-
 def encode(payload):
     return run(["ffmpeg", "-nostdin", "-v", "error", "-i", "pipe:0", "-vn", "-t", "30",
                 "-ac", "1", "-ar", "24000", "-b:a", "48k", "-f", "mp3", "pipe:1"],
@@ -168,7 +166,7 @@ def revoke_audio(item_id: str, request: Request):
         if not entry:
             raise HTTPException(404, "item_missing")
         delete_media(entry.get("audio"))
-        entry = {**entry, "audio": None, "audioKind": None}
+        entry = {**entry, "audio": None, "audioKind": None, "audioProvider": None}
         entry.pop("recordingConsentAt", None)
         connection.execute(update(items).where(items.c.id == item_id).values(entry=entry))
     return entry
@@ -184,7 +182,8 @@ def upload(item_id: str, request: Request, recording: Annotated[UploadFile | Non
         if recording and not consent:
             raise HTTPException(422, "consent_required")
         try:
-            payload = recording.file.read(5_000_001) if recording else SpeechAdapter().synthesize(entry["native"], entry["region"])
+            clip = None if recording else SpeechAdapter().render(entry["native"], entry["region"])
+            payload = recording.file.read(5_000_001) if recording else clip.payload
             if not 0 < len(payload) <= 5_000_000:
                 raise HTTPException(422, "audio_size")
             key = uuid4().hex + ".mp3"
@@ -193,6 +192,7 @@ def upload(item_id: str, request: Request, recording: Annotated[UploadFile | Non
             raise HTTPException(503, "audio_unavailable") from error
         delete_media(entry.get("audio"))
         entry = {**entry, "audio": "/audio/" + key, "audioKind": "native_recording" if recording else "tts",
+                 "audioProvider": clip.provider if clip else None,
                  "status": "ai_generated" if entry["status"] == "native_verified" else entry["status"]}
         entry.pop("recordingConsentAt", None)
         if recording:

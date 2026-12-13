@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-from catalog import CATALOG, COURSES, UNITS
+from catalog import CATALOG, COURSES, UNITS, with_audio_manifest
 from editor import cognates, loanwords
 from journey import curriculum
 from main import course_items, quiz_for
@@ -11,11 +11,12 @@ OUTPUT = Path(__file__).resolve().parents[1] / "web" / "public" / "demo-courses.
 
 
 def export():
+    catalog = with_audio_manifest(CATALOG, OUTPUT.parent / "seed-audio")
     units = {}
     for course in COURSES:
         lessons = []
         for index, title in enumerate(UNITS, 1):
-            entries = course_items(CATALOG, course, index)
+            entries = course_items(catalog, course, index)
             if entries:
                 lessons.append({
                     "id": index,
@@ -29,7 +30,7 @@ def export():
     payload = {
         "courses": list(COURSES.values()),
         "units": units,
-        "journeys": {course: curriculum(CATALOG, course) for course in COURSES},
+        "journeys": {course: curriculum(catalog, course) for course in COURSES},
         "loanwords": {course: loanwords(course) for course in COURSES},
         "cognates": {course: cognates(course) for course in COURSES},
     }

@@ -87,13 +87,15 @@ export function GuidedSession({activity, index, ui, course, gender, streak, feed
     setAudioError(false);
     void audio.play().catch(() => setAudioError(true));
   }
-  function audioButtons(item: Pick<Item, "audio" | "audioKind">, slow = false) {
+  function audioButtons(item: Pick<Item, "audio" | "audioKind" | "audioProvider">, slow = false) {
     const url = item.audio;
     if (!url) return <small>{chrome("Audio unavailable", "ऑडियो उपलब्ध नहीं है")}</small>;
     return <div className="controls">
       <button onClick={() => play(url)}>{chrome("Play audio", "ऑडियो सुनें")}</button>
       {slow && <button onClick={() => play(url, .72)}>{chrome("Slow audio", "धीरे सुनें")}</button>}
       {item.audioKind === "tts" && <small>{chrome("TTS · unreviewed", "कृत्रिम आवाज़ · समीक्षा बाकी")}</small>}
+      {item.audioProvider === "sarvam-bulbul-v3" && <small>Sarvam Bulbul v3</small>}
+      {item.audioProvider === "espeak-ng" && <small>{chrome("eSpeak NG fallback", "eSpeak NG वैकल्पिक आवाज़")}</small>}
     </div>;
   }
   const canDoHindi = gender === "f" ? activity.goal[1].replaceAll("सकते हैं", "सकती हैं") : activity.goal[1];
@@ -158,7 +160,13 @@ export function GuidedSession({activity, index, ui, course, gender, streak, feed
         </details>}
         {!recall && <>
           {audioButtons(item, true)}
-          <div className="panel"><p>{item.example[index]}</p><p><strong>{item.roman}</strong></p></div>
+          <div className="panel">
+            <h3>{chrome("Example", "उदाहरण")}</h3>
+            {item.targetExample?.length ? <div className="example-turns" lang={course}>
+              {item.targetExample.map((turn, i) => <p key={i}>{turn}</p>)}
+            </div> : <p><strong>{item.roman}</strong></p>}
+            <p className="muted">{item.example[index]}</p>
+          </div>
           <small>{item.status === "native_verified" ? chrome("Native verified", "स्थानीय वक्ता से सत्यापित") : chrome("AI-generated, pending native review", "AI से बना · मातृभाषी समीक्षा बाकी")}</small>
         </>}
         <div className="lesson-actions">
@@ -173,6 +181,7 @@ export function GuidedSession({activity, index, ui, course, gender, streak, feed
         <p>{quiz.kind === "listen" ? chrome("Listen and choose the meaning", "सुनकर अर्थ चुनें")
           : isBuild ? chrome("Build the phrase", "शब्द जोड़कर वाक्य बनाएँ")
           : isMatch ? chrome("Match each phrase in order", "हर वाक्य का अर्थ क्रम से चुनें")
+          : quiz.kind === "situation" ? chrome("When would you say this?", "आप यह कब कहेंगे?")
           : quiz.kind === "context" ? chrome("Choose the right reply", "सही जवाब चुनें")
           : quiz.kind === "produce" ? chrome("Choose the phrase", "सही वाक्य चुनें") : chrome("Choose the meaning", "अर्थ चुनें")}</p>
         {quiz.context && <blockquote>{quiz.context}</blockquote>}

@@ -3,7 +3,7 @@ export type Pair = [string, string];
 export type Profile = {source: "hi" | "en"; course: string; mode: string; gender?: "f" | "m" | "neutral"};
 export type Item = {
   id: string; unit: number; order: number; native?: string; roman: string; meaning: Pair; hindiVariants?: string | null;
-  example: Pair; usage: Pair; familiar?: string; status: string; audio?: string; audioKind?: string;
+  example: Pair; targetExample?: string[]; usage: Pair; familiar?: string; status: string; audio?: string; audioKind?: string; audioProvider?: string | null;
 };
 type Art = "arch" | "kolam" | "star8" | "lamp" | "chest";
 type Stamp = {label: Pair; art: Art};
@@ -13,7 +13,7 @@ export type Curriculum = {legs: Leg[]; units: Record<string, {title: Pair; goals
 export type Mode = "normal" | "placement";
 export type Summary = {accuracy: number; stars: number; passed: boolean; xp: number; items: Item[]};
 type Quiz = {kind: string; prompt: string; options: string[]; pairs?: string[]; count?: number;
-  context?: string; audio?: string; audioKind?: string};
+  context?: string; audio?: string; audioKind?: string; audioProvider?: string | null};
 type Card = {key: string; stage: string; item: Item; quiz?: Quiz; answer?: string; retry?: Card | null};
 type Attempt = {node: string; mode: Mode; number: number; unit: number; seed: number; cards: Card[];
   base: number; cursor: number; correct: number; begun: number; activeAt: number; items: Item[];
@@ -70,7 +70,7 @@ function meaningFor(entry: Item, profile: Profile) {
   return profile.source === "hi" && entry.hindiVariants ? hindi(entry.hindiVariants, profile.gender) : local(entry.meaning, profile);
 }
 
-function* combinations(values: string[], size: number, start = 0, prefix: string[] = []): Generator<string[]> {
+function* combinations<T>(values: T[], size: number, start = 0, prefix: T[] = []): Generator<T[]> {
   if (!size) {
     yield prefix;
     return;
@@ -78,29 +78,34 @@ function* combinations(values: string[], size: number, start = 0, prefix: string
   for (let i = start; i <= values.length - size; i++) yield* combinations(values, size - 1, i + 1, [...prefix, values[i]]);
 }
 
-function questions(items: Item[], prior: Item[], review: Item[], profile: Profile, seed: number, assessment: boolean) {
+function questions(items: Item[], prior: Item[], review: Item[], profile: Profile, seed: number, assessment: boolean, widen = false) {
   const shuffle = random(seed);
   const pool = [...items, ...prior];
   const used = new Set<string>();
+  const optionSets = new Set<string>();
+  const situation = (entry: Item) => local(entry.example, profile);
+  function reserve(options: string[]) {
+    const signature = JSON.stringify([...options].sort());
+    if (optionSets.has(signature)) return false;
+    optionSets.add(signature);
+    return true;
+  }
   const meaning = (entry: Item) => meaningFor(entry, profile);
   const wordsFor = (entry: Item) => entry.roman.replace(/^[?.!]+|[?.!]+$/g, "").split(/\s+/);
 
   function make(entry: Item, stage: string, kind: string, key: string): Card {
     const production = ["produce", "context", "build"].includes(kind);
-    const field = production ? (other: Item) => other.roman : meaning;
+    const field = production ? (other: Item) => other.roman : kind === "situation" ? situation : meaning;
     const wanted = field(entry);
     const alternatives = shuffle(pool.filter(other => other.id !== entry.id))
       .sort((a, b) => Number(a.unit !== entry.unit) - Number(b.unit !== entry.unit));
     const values = [...new Set(alternatives.map(field).filter(value => value !== wanted))];
     const quiz: Quiz = {kind, prompt: entry.roman, options: []};
     if (kind === "match") {
-      const partners = [entry];
-      for (const other of alternatives) {
-        if (partners.every(p => meaning(p) !== meaning(other) && p.roman !== other.roman)) partners.push(other);
-        if (partners.length === 3) break;
-      }
-      if (partners.length === 3) {
+      for (const [first, second] of combinations(alternatives, 2)) {
+        const partners = [entry, first, second];
         const ordered = partners.map(meaning);
+        if (new Set(ordered).size !== 3 || new Set(partners.map(p => p.roman)).size !== 3 || !reserve(ordered)) continue;
         Object.assign(quiz, {prompt: "", pairs: partners.map(p => p.roman), options: shuffle(ordered)});
         return {key, item: entry, stage, quiz, answer: ordered.join(" | ")};
       }
@@ -109,9 +114,15 @@ function questions(items: Item[], prior: Item[], review: Item[], profile: Profil
     if (kind === "build") {
       const words = wordsFor(entry);
       const decoys = [...new Set(alternatives.flatMap(wordsFor).filter(word => !words.includes(word)))];
-      if (words.length >= 3 && decoys.length) {
-        Object.assign(quiz, {prompt: meaning(entry), options: shuffle([...words, ...decoys.slice(0, 2)]), count: words.length});
-        return {key, item: entry, stage, quiz, answer: words.join(" ")};
+      if (words.length >= 3) {
+        for (const size of [2, 1]) {
+          for (const decoy of combinations(decoys, size)) {
+            const options = [...words, ...decoy];
+            if (!reserve(options)) continue;
+            Object.assign(quiz, {prompt: meaning(entry), options: shuffle(options), count: words.length});
+            return {key, item: entry, stage, quiz, answer: words.join(" ")};
+          }
+        }
       }
       kind = quiz.kind = "context";
     }
@@ -119,18 +130,21 @@ function questions(items: Item[], prior: Item[], review: Item[], profile: Profil
     for (const size of [3, 2, 1]) {
       for (const candidate of combinations(values, size)) {
         const signature = JSON.stringify([...candidate].sort());
-        if (used.has(signature)) continue;
+        if (used.has(signature) || !reserve([wanted, ...candidate])) continue;
         choices = candidate;
         used.add(signature);
         break;
       }
       if (choices) break;
     }
-    if (!choices) throw new Error("Insufficient distinct distractors");
+    if (!choices) {
+      if (widen && kind !== "situation") return make(entry, stage, "situation", key);
+      throw new Error("Insufficient distinct distractors");
+    }
     quiz.options = shuffle([wanted, ...choices]);
     if (kind === "produce" || kind === "context") quiz.prompt = meaning(entry);
     if (kind === "context") Object.assign(quiz, {prompt: "", context: local(entry.example, profile)});
-    if (kind === "listen") Object.assign(quiz, {prompt: "", audio: entry.audio, audioKind: entry.audioKind ?? null});
+    if (kind === "listen") Object.assign(quiz, {prompt: "", audio: entry.audio, audioKind: entry.audioKind ?? null, audioProvider: entry.audioProvider ?? null});
     return {key, item: entry, stage, quiz, answer: wanted};
   }
 
@@ -143,7 +157,7 @@ function questions(items: Item[], prior: Item[], review: Item[], profile: Profil
   const buildable = shuffled.find(entry => entry.roman.split(/\s+/).length >= 3);
   if (buildable) focus[10] = buildable;
   const kinds = ["recognize", "recognize", "recognize", "recognize", "produce", audible ? "listen" : "produce",
-    "recognize", "match", "produce", "context", "build", "context"];
+    "recognize", "match", widen ? "situation" : "produce", "context", "build", "context"];
   const cards = focus.map((entry, i) => make(entry, i < 4 ? "warmup" : i < 9 ? "practice" : "use", kinds[i], `q${i}`));
   cards.forEach((card, i) => {
     try {
@@ -178,7 +192,7 @@ export function start(course: Curriculum, state: State, profile: Profile, nodeId
     .filter(entry => state.known[entry.id] && !mine.has(entry.id))
     .sort((a, b) => a.unit - b.unit || a.order - b.order || (a.id < b.id ? -1 : Number(a.id > b.id)));
   const due = prior.filter(entry => state.known[entry.id].due <= now);
-  const cards = questions(items, prior, due.length ? due : prior, profile, seed, assess);
+  const cards = questions(items, prior, due.length ? due : prior, profile, seed, assess, number === 1 && !assess);
   if (!assess) cards.unshift(...items.flatMap((item, i) =>
     [{key: `m${i}`, stage: "meet", item}, {key: `c${i}`, stage: "recall", item}]));
   const attempt: Attempt = {node: nodeId, mode, number, unit: current.unit, seed, cards, base: cards.length,

@@ -35,6 +35,8 @@ jobs:
       - run: pip install -r api/requirements.txt
       - run: sudo apt-get update && sudo apt-get install -y espeak-ng ffmpeg
       - run: python api/bundle_audio.py web/public/seed-audio
+        env:
+          SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
       - run: python api/export_preview.py
       - run: npm ci
         working-directory: web
@@ -48,3 +50,10 @@ jobs:
           path: web/out
       - uses: actions/deploy-pages@v4
         id: deployment
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - run: node tests/live-pages.mjs
+        working-directory: web
+        env:
+          BHASHA_LIVE_URL: ${{ steps.deployment.outputs.page_url }}
+          BHASHA_VERIFY_SAMPLES: "1"

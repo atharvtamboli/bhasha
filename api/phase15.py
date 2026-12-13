@@ -1,10 +1,8 @@
 """HTTP persistence for the guided journey."""
-import os
-from pathlib import Path
 from secrets import randbits
 from time import time
 
-from catalog import CATALOG, JOURNEYS
+from catalog import CATALOG, JOURNEYS, seed_audio_directory
 from db import dialect_insert, journey_progress
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
@@ -128,8 +126,25 @@ def session(node: str, mode: str, request: Request, data: ResponseData | None = 
 def seed_audio(name: str):
     if not name.endswith(".mp3") or name[:-4] not in CATALOG:
         raise HTTPException(404, "missingAudio")
-    root = Path(os.getenv("SEED_AUDIO_DIRECTORY", Path(__file__).resolve().parent / "seed-audio"))
-    file = root / name
+    file = seed_audio_directory() / name
+    if not file.is_file():
+        raise HTTPException(404, "missingAudio")
+    return FileResponse(file, media_type="audio/mpeg")
+
+
+@router.get("/audio-samples")
+def audio_samples():
+    file = seed_audio_directory() / "manifest.json"
+    if not file.is_file():
+        raise HTTPException(404, "missingAudio")
+    return FileResponse(file, media_type="application/json")
+
+
+@router.get("/seed-audio/compare/{name}")
+def comparison_audio(name: str):
+    if not name.endswith(".mp3") or name[:-4] not in CATALOG:
+        raise HTTPException(404, "missingAudio")
+    file = seed_audio_directory() / "compare" / name
     if not file.is_file():
         raise HTTPException(404, "missingAudio")
     return FileResponse(file, media_type="audio/mpeg")

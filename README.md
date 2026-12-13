@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://atharvtamboli.github.io/bhasha/"><strong>Open the live app</strong></a>
+  · <a href="https://atharvtamboli.github.io/bhasha/audio-samples/">Audio samples</a>
   · <a href="docs/development.md">Run the full stack</a>
   · <a href="CHANGELOG.md">Changelog</a>
 </p>

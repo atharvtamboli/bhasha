@@ -64,6 +64,23 @@ def migrate():
                         merged = entry
                 connection.execute(items.update().where(items.c.id == row["id"]).values(entry=merged))
             connection.execute(versions.insert().values(version=2))
+        enrich = not connection.scalar(select(versions.c.version).where(versions.c.version == 3))
+        for row in connection.execute(select(items)).mappings().all():
+            entry = row["entry"]
+            seed = CATALOG.get(row["id"])
+            if not seed:
+                continue
+            changed = False
+            if enrich and not entry.get("targetExample"):
+                entry["targetExample"] = seed["targetExample"]
+                changed = True
+            if entry.get("audio") == seed["audio"] and entry.get("audioProvider") != seed.get("audioProvider"):
+                entry["audioProvider"] = seed.get("audioProvider")
+                changed = True
+            if changed:
+                connection.execute(items.update().where(items.c.id == row["id"]).values(entry=entry))
+        if enrich:
+            connection.execute(versions.insert().values(version=3))
         hidden = set(connection.scalars(select(retired.c.id)))
         for item_id, entry in CATALOG.items():
             if item_id in hidden:
