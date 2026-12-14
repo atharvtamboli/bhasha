@@ -222,7 +222,8 @@ def start(course, state, profile, node_id, mode, seed, now):
              if e["id"] in state["known"] and e["id"] not in mine]
     prior.sort(key=lambda e: (e["unit"], e["order"], e["id"]))
     due = [e for e in prior if state["known"][e["id"]]["due"] <= now]
-    review = due if due else prior
+    early = [e for e in due if state["known"][e["id"]].get("early")]
+    review = early or due or prior
     assess = mode == "placement" or number == 4
     cards = questions(new, prior, review, int(profile["source"] == "hi"), profile.get("gender"), seed, assess, widen=number == 1 and not assess)
     if not assess:
@@ -251,12 +252,14 @@ def snapshot(attempt, profile):
     total = len(attempt["cards"])
     cursor = attempt["cursor"]
     result = {"node": attempt["node"], "mode": attempt["mode"], "number": attempt["number"],
-              "goal": attempt["goal"], "progress": cursor, "total": total, "extra": total - attempt["base"],
+              "goal": attempt["goal"], "progress": cursor, "total": total, "extra": sum(card["stage"] == "retry" for card in attempt["cards"]),
               "questionCount": 12 if attempt["number"] != 4 and attempt["mode"] == "normal" else attempt["base"]}
     if attempt.get("summary"):
         return {**result, "summary": attempt["summary"]}
     card = attempt["cards"][cursor]
     result.update(key=f"{attempt['seed']}:{card['key']}", stage=card["stage"])
+    if card["stage"] == "recall":
+        result["firstRecall"] = not attempt["ratings"]
     if "quiz" in card:
         return {**result, "quiz": card["quiz"]}
     return {**result, "item": public_item(card["item"], profile)}
@@ -271,10 +274,18 @@ def act(state, attempt, profile, data, now):
     value = data["answer"]
     feedback = None
     if card["stage"] == "recall":
-        if value not in ("remembered", "again"):
+        value = {"remembered": "got-it", "again": "almost"}.get(value, value)
+        if value not in ("got-it", "almost", "forgot", "skip", "spoken"):
             raise ValueError("activity_changed")
         attempt["ratings"][item["id"]] = value
-        state["known"].setdefault(item["id"], {"type": "taught", "due": now + DAY})
+        known = state["known"].setdefault(item["id"], {"type": "taught", "due": now + DAY})
+        if value == "almost":
+            known["due"] = min(known["due"], now + DAY // 4)
+        if value == "forgot":
+            known.update(due=now, early=True)
+            attempt["cards"].insert(attempt["cursor"] + 1, {
+                "key": "review-" + card["key"], "stage": "revisit", "item": item,
+            })
     if "quiz" in card:
         if attempt["mode"] != "placement" and item["id"] not in state["known"]:
             raise ValueError("activity_changed")
@@ -282,10 +293,13 @@ def act(state, attempt, profile, data, now):
         feedback = {"correct": correct, "answer": card["answer"]}
         if card["stage"] != "retry":
             attempt["correct"] += int(correct)
-        if not correct and card.get("retry") and len(attempt["cards"]) < attempt["base"] + 3:
+        if not correct and card.get("retry") and sum(c["stage"] == "retry" for c in attempt["cards"]) < 3:
             attempt["cards"].append(card["retry"])
-        if correct and item["id"] in state["known"]:
-            state["known"][item["id"]]["due"] = now + DAY
+        if (correct and item["id"] in state["known"]
+                and attempt["ratings"].get(item["id"]) not in ("forgot", "almost")):
+            known = state["known"][item["id"]]
+            known["due"] = now + DAY
+            known.pop("early", None)
     attempt["cursor"] += 1
     if attempt["cursor"] == len(attempt["cards"]):
         count = attempt["base"] if attempt["mode"] == "placement" or attempt["number"] == 4 else 12

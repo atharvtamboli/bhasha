@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import {playLessonSound, prepareLessonSound} from "./lesson-sound";
 import {GuidedSession, JourneyPath, Passport, type Feedback, type Journey} from "./guided";
 import {hindi, type Activity, type Mode} from "./journey";
 import { copy, Key } from "./strings";
@@ -93,6 +94,14 @@ export default function Home(){
   const [warmup,setWarmup] = useState<Entry[]>([]);
   const [sheet,setSheet] = useState<"course"|null>(null);
   const [cultureSection,setCultureSection] = useState(0);
+  const [soundCues,setSoundCues] = useState(false);
+  const [speaking,setSpeaking] = useState(false);
+  const sound = useRef<AudioContext|null>(null);
+  useEffect(()=>{
+    setSoundCues(localStorage.getItem("bhasha.sound-cues")==="on");
+    setSpeaking(localStorage.getItem("bhasha.speaking")==="on");
+    return ()=>{if(sound.current)void sound.current.close().catch(()=>{}); sound.current=null;};
+  },[]);
   const view = useRef<HTMLElement>(null);
   const t=(key:Key)=>copy[key][lang];
   const instruction=profile.source==="hi"?1:0;
@@ -194,9 +203,12 @@ export default function Home(){
   }
   const advance=(value="")=>void run(async()=>{
     if(!session||!activity?.key)return;
+    if(soundCues) sound.current=prepareLessonSound(sound.current);
     const result=await request<{next:Activity;feedback:Feedback|null}>("/session/"+session.node+"/"+session.mode,token,"POST",
       {key:activity.key,answer:value});
     setActivity(result.next);setFeedback(result.feedback||undefined);
+    if(soundCues && result.feedback) playLessonSound(sound.current, result.feedback.correct ? "correct" : "wrong");
+    if(soundCues && result.next.summary?.passed && !result.feedback) playLessonSound(sound.current, "complete");
     if(result.next.summary)setJourney(await request<Journey>("/journey",token));
   });
   const move=()=>void run(async()=>{
@@ -316,13 +328,8 @@ export default function Home(){
             <span lang={profile.course}>{currentCourse?.name||t("course")}</span><Icon name="chev" size={14}/>
           </button>
         </div>
-        {journey&&<JourneyPath journey={journey} index={lang} busy={busy}
+        {journey&&<JourneyPath journey={journey} index={lang} dailyGoal={profile.goal} busy={busy}
           open={(node,mode)=>void run(()=>openSession(node,mode))}/>}
-        <div className="app-group practice-goal"><div className="app-row">
-          <span className="row-icon"><Icon name="goal"/></span>
-          <div className="row-text"><strong>{(journey?.stats||learner.stats).minutes}/{profile.goal} {t("practice")}</strong>
-            <progress aria-label={t("goal")} max={profile.goal} value={Math.min((journey?.stats||learner.stats).minutes,profile.goal)}/></div>
-        </div></div>
       </>}
       {screen==="play"&&<><h1>{t("khel")}</h1><Jharokha title={t("ghoomar")}>{t("gamePrompt")}</Jharokha>
         <button className="primary" onClick={startGame} disabled={busy}>{t("play_now")}</button>
@@ -359,6 +366,17 @@ export default function Home(){
             <button className={`diya-switch ${dark?"lit":""}`} onClick={()=>setDark(!dark)} aria-pressed={dark} aria-label={t("theme")}><i/><b/></button></div>
           <label className="app-row"><strong className="row-text">{t("font")}</strong><select value={size} onChange={e=>setSize(Number(e.target.value))}>
             {[16,18,20,22].map(n=><option key={n}>{n}</option>)}</select></label>
+          <label className="app-row"><strong className="row-text">{lang?"पाठ की ध्वनि":"Lesson sounds"}</strong>
+            <input type="checkbox" checked={soundCues} onChange={e=>{
+              const on=e.target.checked;
+              localStorage.setItem("bhasha.sound-cues",on?"on":"off");setSoundCues(on);
+              if(!on && sound.current)void sound.current.suspend().catch(()=>{});
+            }}/></label>
+          <label className="app-row"><strong className="row-text">{lang?"बोलने का अभ्यास":"Speaking practice"}</strong>
+            <input type="checkbox" checked={speaking} onChange={e=>{
+              const on=e.target.checked;
+              localStorage.setItem("bhasha.speaking",on?"on":"off");setSpeaking(on);
+            }}/></label>
           <div className="app-row"><strong className="row-text">{t("interface_language")}</strong>
             <button onClick={()=>setLang(lang?0:1)} aria-pressed={!!lang}>{lang?"English":"हिन्दी"}</button></div>
         </div>
@@ -380,7 +398,10 @@ export default function Home(){
       {screen==="lesson"&&activity&&<GuidedSession
         key={activity.key||activity.node+"-"+activity.mode+"-summary"} activity={activity}
         index={instruction} ui={lang} course={profile.course} gender={profile.gender} streak={journey?.stats.streak||0} busy={busy}
-        feedback={feedback} quit={goBack} send={advance} move={move} dismiss={()=>setFeedback(undefined)}/>}
+        speaking={speaking} feedback={feedback} quit={goBack} send={advance} move={move} dismiss={()=>{
+          if(soundCues&&activity.summary?.passed)playLessonSound(sound.current,"complete");
+          setFeedback(undefined);
+        }}/>}
       {screen==="warmup"&&<section><h1>{t("ghoomar")}</h1><p className="muted">{t("ghoomar_intro")}</p>
         <div className="app-group">{warmup.map(entry=><div className="app-row" key={entry.id}>
           <span className="row-icon"><Icon name="kolam"/></span><span className="row-text">

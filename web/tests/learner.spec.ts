@@ -48,15 +48,15 @@ test("teaching gates and script-free initial lesson",async({page})=>{
   await expect(page.getByRole("heading",{name:"Meet",exact:true})).toBeVisible();
   await expect(page.getByText("வணக்கம்",{exact:true})).toHaveCount(0);
   await expect(page.getByRole("progressbar",{name:"Lesson progress"})).toHaveAttribute("value","0");
-  await page.getByRole("button",{name:"Cover and recall",exact:true}).click();
-  await expect(page.getByRole("heading",{name:"Cover and recall"})).toBeVisible();
+  await page.getByRole("button",{name:"Try it from memory",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Try it from memory"})).toBeVisible();
   await expect(page.getByRole("progressbar",{name:"Lesson progress"})).toHaveAttribute("value","1");
 });
 test("reopen a guest lesson after reload",async({page})=>{
-  await enroll(page);await greetings(page);await page.getByRole("button",{name:"Cover and recall",exact:true}).click();
-  await expect(page.getByRole("heading",{name:"Cover and recall"})).toBeVisible();
+  await enroll(page);await greetings(page);await page.getByRole("button",{name:"Try it from memory",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Try it from memory"})).toBeVisible();
   await page.reload({waitUntil:"domcontentloaded"});
-  await expect(page.getByRole("heading",{name:"Cover and recall"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Try it from memory"})).toBeVisible();
   await expect(page.getByRole("progressbar",{name:"Lesson progress"})).toHaveAttribute("value","1");
 });
 test("a new learner can study six Ghoomar pairs and open the twelve-card board",async({page})=>{
@@ -69,7 +69,7 @@ test("a new learner can study six Ghoomar pairs and open the twelve-card board",
 test("network failure preserves current teaching screen",async({page})=>{
   await enroll(page);await greetings(page);
   await page.route("**/service/session/1-1/normal",route=>route.abort());
-  await page.getByRole("button",{name:"Cover and recall",exact:true}).click();
+  await page.getByRole("button",{name:"Try it from memory",exact:true}).click();
   await expect(page.locator("main").getByRole("alert")).toContainText("Check your connection");
   await expect(page.getByRole("heading",{name:"Meet"})).toBeVisible();
 });
@@ -91,9 +91,9 @@ test("onboarding has no critical axe violations",async({page})=>{
 test("real quiz and Ghoomar after teaching a lesson",async({page})=>{
   await enroll(page);await greetings(page);
   for(let step=0;step<4;step++){
-    await page.getByRole("button",{name:"Cover and recall",exact:true}).click();
+    await page.getByRole("button",{name:"Try it from memory",exact:true}).click();
     await page.getByRole("button",{name:"Reveal",exact:true}).click();
-    await page.getByRole("button",{name:"I remembered",exact:true}).click();
+    await page.getByRole("button",{name:"Got it",exact:true}).click();
   }
   await expect(page.getByRole("heading",{name:"Warm-up"})).toBeVisible();
   await page.locator(".quiz-answers button").first().click();
@@ -159,11 +159,50 @@ for(const width of [320,390,430]){
     await expect(page.getByRole("navigation")).toBeInViewport();
     await page.screenshot({path:info.outputPath(`journey-${width}.png`)});
     await greetings(page);
-    await page.getByRole("button",{name:"Cover and recall",exact:true}).click();
+    await page.getByRole("button",{name:"Try it from memory",exact:true}).click();
     await page.getByRole("button",{name:"Reveal",exact:true}).click();
-    await expect(page.getByRole("button",{name:"I remembered",exact:true})).toBeVisible();
+    await expect(page.getByRole("button",{name:"Got it",exact:true})).toBeVisible();
     const viewport=await page.evaluate(()=>({width:innerWidth,content:document.documentElement.scrollWidth}));
     expect(viewport.content).toBe(viewport.width);
     await page.screenshot({path:info.outputPath(`recall-${width}.png`)});
   });
 }
+
+test("recall hides the phrase, replays forgotten cards, and supports skipping",async({page})=>{
+  await enroll(page);
+  await expect(page.getByRole("progressbar",{name:"Daily goal"})).toHaveAttribute("aria-valuemax","10");
+  await greetings(page);
+  const phrase=await page.locator(".lessonPhrase").first().textContent();
+  await page.getByRole("button",{name:"Try it from memory",exact:true}).click();
+  await expect(page.locator(".lessonPhrase")).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Skip",exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Reveal",exact:true}).click();
+  await expect(page.locator(".lessonPhrase").first()).toHaveText(phrase!);
+  await expect(page.getByRole("group",{name:"Self-assessment"})).toBeVisible();
+  await page.getByRole("button",{name:"Forgot",exact:true}).click();
+  await expect(page.getByText("Saved for early review.")).toBeVisible();
+  await expect(page.locator(".lessonPhrase").first()).toHaveText(phrase!);
+  await page.getByRole("button",{name:"Keep going",exact:true}).click();
+  await page.getByRole("button",{name:"Try it from memory",exact:true}).click();
+  await expect(page.getByText("Say it aloud, then reveal the answer and check your memory.")).toHaveCount(0);
+  await page.getByRole("button",{name:"Skip",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Meet",exact:true})).toBeVisible();
+});
+
+test.describe("speaking practice",()=>{
+  test.use({launchOptions:{args:["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream"]}});
+  test("records a local clip and allows a retry",async({page})=>{
+    await enroll(page);await greetings(page);
+    await page.getByRole("button",{name:"Try it from memory",exact:true}).click();
+    await page.getByRole("button",{name:"Practise speaking",exact:true}).click();
+    await page.getByRole("button",{name:"Record",exact:true}).click();
+    await expect(page.getByText(/Recording · up to/)).toBeVisible();
+    await page.getByRole("button",{name:"Stop recording",exact:true}).click();
+    await expect(page.locator(".speaking-playback audio")).toHaveAttribute("src",/^blob:/);
+    await page.getByRole("button",{name:"Play my recording",exact:true}).click();
+    await expect(page.getByRole("button",{name:"Record again",exact:true})).toBeVisible();
+    await page.getByRole("button",{name:"Continue",exact:true}).click();
+    await expect(page.getByRole("heading",{name:"Meet",exact:true})).toBeVisible();
+    await expect(page.locator(".speaking-playback audio")).toHaveCount(0);
+  });
+});
