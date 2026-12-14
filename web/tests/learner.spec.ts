@@ -1,6 +1,8 @@
 import { test, expect, Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
+test.use({launchOptions:{args:["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream"]}});
+
 async function guest(page:Page){
   await page.goto("/",{waitUntil:"domcontentloaded"});
   await page.getByRole("button",{name:"Start as a guest"}).click();
@@ -190,7 +192,6 @@ test("recall hides the phrase, replays forgotten cards, and supports skipping",a
 });
 
 test.describe("speaking practice",()=>{
-  test.use({launchOptions:{args:["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream"]}});
   test("records a local clip and allows a retry",async({page})=>{
     await enroll(page);await greetings(page);
     await page.getByRole("button",{name:"Try it from memory",exact:true}).click();
